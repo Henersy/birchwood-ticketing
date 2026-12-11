@@ -60,6 +60,17 @@ Planned in later phases: `KnowledgeArticles` and revisions (Phase 7), saved filt
 - `TR_AuditLogs_AppendOnly`: an `INSTEAD OF UPDATE, DELETE` trigger that raises an error. Archiving old audit rows is a deliberate DBA task (disable the trigger, archive, re-enable).
 - `Tickets.RowVersion` (`rowversion`): concurrency token.
 
+## Added in Phase 2 (migration `Phase2SecurityAndWorkspace`)
+
+| Change | Purpose |
+|---|---|
+| `Users.DirectoryRole` (int, null) | Role granted by Entra groups/app roles at the last sign-in, shown to Admins next to the in-app role |
+| `Attachments.ScanStatus`, `ScannedAt`, `ScanDetail` | Result of the malware scan (`NotScanned`/`Clean`; infected files are never stored) |
+| `ImpactPriorityRules` (key `Impact`; `Label`, `Priority`, `SortOrder`) | Which starting priority each business-impact answer gives, and the wording employees see. Admin-editable, audited |
+| `SavedViews` (`Id`, `OwnerId` → Users, `Name` ≤ 80, `Query` ≤ 1000, `CreatedAt`; unique `OwnerId+Name`) | A technician's saved queue filters. Private to the owner, at most 25 each, only allow-listed filter keys |
+
+The app's database login should be in the `helpdesk_app` role from `server/scripts/sql/app-permissions.sql`: read, insert and update on `dbo`, delete only on `SavedViews`, no changes to `AuditLogs` or the migration history, and no schema changes.
+
 ## Indexes for common queries
 
 `Tickets(Status, AssigneeId)`, `Tickets(RequesterId)`, `Tickets(CreatedAt)`, `Tickets(UpdatedAt)`, `TicketComments(TicketId, CreatedAt)`, `TicketActivities(TicketId, CreatedAt)`, `Notifications(Status, CreatedAt)`, `AuditLogs(OccurredAt)`, `AuditLogs(EntityType, EntityId)`, `AuditLogs(ActorUserId)`, `Assets(ComputerName)`, `Assets(SerialNumber)`.

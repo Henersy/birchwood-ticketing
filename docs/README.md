@@ -13,7 +13,8 @@ Internal ticketing system for a food manufacturer: about 400 computers, three si
 
 ## Start here
 
-- [Phase 1 report](status/phase-1-report.md): what was built, tested and still needs company approval. Read first.
+- [Phase 2 report](status/phase-2-report.md): the web app, screenshots, test results and what needs approval. Read first.
+- [Phase 1 report](status/phase-1-report.md): the backend, database and authorization.
 - [Roadmap](project/roadmap.md): all phases and their status.
 - [Audit of version 1](project/audit-of-version-1.md): the original browser-only app and why it was rebuilt.
 

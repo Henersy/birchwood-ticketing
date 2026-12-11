@@ -20,17 +20,24 @@ Ticked items are done in the code and verified by automated tests ([Test results
 - [x] Rate limiting per user
 - [x] Security headers; no stack traces outside Development
 - [x] Append-only audit trail of changes and security events
+- [x] Entra tokens from other tenants and guest accounts refused; directory-only role mode available (`Authorization:RoleSource=Directory`)
+- [x] Internal notes and IT-only files hidden in the web app and the API (tested in browser sessions)
+- [x] Web app keeps sign-in tokens in session storage only; no tokens, tickets or permissions in local storage
+- [x] Content Security Policy blocks scripts and connections to other sites
+- [x] Least-privilege SQL role `helpdesk_app`: the app can't change or delete audit entries (tested as that login)
+- [x] Optional fail-closed upload scanner (`Attachments:Scanner`)
 - [x] No secrets in the repository; vulnerable dependency check passes (`dotnet list package --vulnerable`)
 
 ## Infrastructure (needs approval)
 
 - [ ] HTTPS with a trusted certificate; TLS 1.2+ only; HSTS verified
-- [ ] App pool runs as a gMSA/service account with least privilege; SQL login has only read/write
+- [ ] App pool runs as a gMSA/service account with least privilege; SQL login only in the `helpdesk_app` role
 - [ ] SQL Server connection encrypted (`Encrypt=true` with a trusted certificate)
 - [ ] Attachments folder outside the site, Modify rights for the app pool only
 - [ ] Site reachable only from the internal network or VPN
 - [ ] Entra app registrations reviewed; group/app-role assignment set up; bootstrap admin set, then removed from config once roles are managed in Entra
-- [ ] Antivirus scanning of uploads (connect `IAttachmentScanner`, or rely on Defender real-time scanning of the folder)
+- [ ] Antivirus scanning of uploads: configure `Attachments:Scanner` with the company's scanner and set `Required=true` (the Defender example is untested)
+- [ ] SQL Server Audit or ledger tables to record what database administrators change (the app role can't, but a DBA can)
 - [ ] Logs collected centrally (Windows Event Log / SIEM) and the audit log retention period agreed
 - [ ] Backups encrypted and restore tested
 - [ ] Penetration test or security review before company-wide rollout

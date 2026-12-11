@@ -26,10 +26,16 @@ Entra admin center → App registrations → New registration:
 
 The API only validates tokens, so it needs **no client secret** in Phases 1–3.
 
-## 2. Register the front end (Phase 2)
+## 2. Register the web app (sign-in page)
 
-- Name: `Birchwood Help Desk`. Platform: **Single-page application**, redirect URI `https://helpdesk.example.internal/` (and `http://localhost:5114/` for development only, if approved).
-- API permissions → My APIs → `Birchwood Help Desk API` → delegated `access_as_user` → grant admin consent, so employees don't see a consent prompt.
+New registration `Birchwood Help Desk Web`, this directory only:
+
+- **Authentication → Add a platform → Single-page application**, redirect URI `https://helpdesk.example.internal/` (placeholder; add `http://localhost:5173/` only in a separate test registration, never in production).
+- No client secret, no implicit grant (the app uses authorization code with PKCE through MSAL.js).
+- **API permissions → Add → My APIs → Birchwood Help Desk API → `access_as_user`**, then grant admin consent.
+- Set `Spa__ClientId` to this registration's client id and `Spa__ApiScope` to `api://<api-client-id>/access_as_user` on the server.
+
+The browser keeps tokens in session storage (cleared when the tab closes), never in local storage or cookies the app writes.
 
 ## 3. Give people roles
 

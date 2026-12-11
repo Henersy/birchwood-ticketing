@@ -24,15 +24,25 @@ Create the database `BirchwoodHelpDesk`. Run the app pool under a **group Manage
 CREATE LOGIN [DOMAIN\svc-helpdesk$] FROM WINDOWS;
 USE BirchwoodHelpDesk;
 CREATE USER [DOMAIN\svc-helpdesk$] FOR LOGIN [DOMAIN\svc-helpdesk$];
-ALTER ROLE db_datareader ADD MEMBER [DOMAIN\svc-helpdesk$];
-ALTER ROLE db_datawriter ADD MEMBER [DOMAIN\svc-helpdesk$];
 ```
+
+Then run `server/scripts/sql/app-permissions.sql` (after the migrations, as a database administrator). It creates the role `helpdesk_app` with read, insert and update on the app's tables (delete only on saved views), but only `SELECT` and `INSERT` on `AuditLogs`, so the app's account can never change or delete the audit trail. Add the service account to it:
+
+```sql
+ALTER ROLE helpdesk_app ADD MEMBER [DOMAIN\svc-helpdesk$];
+```
+
+Do **not** add the account to `db_datawriter` or `db_owner`: either would bypass the audit protection. A database administrator can still change anything; see the security model for how to monitor that.
 
 The app's login gets **no** schema-change rights. Migrations are applied by an administrator. See [Deployment and rollback](deployment-and-rollback.md).
 
 ## 2. Publish
 
-On a build machine:
+On a build machine, first build the web app into the API's `wwwroot` folder, then publish:
+
+```bash
+cd web && npm ci && npm run build && cd ..
+```
 
 ```bash
 dotnet publish server/src/Birchwood.HelpDesk.Api -c Release -o publish/helpdesk-<version>
@@ -59,6 +69,15 @@ Set environment variables for the app pool (IIS Manager → Configuration Editor
 | `Authorization__GroupRoles__ITStaff__0`, `Authorization__GroupRoles__Administrator__0` | Entra security group object ids |
 | `Attachments__StoragePath` | `D:\HelpDeskData\attachments` |
 | `HelpDesk__TimeZone` | The company's time zone, for example `Central Standard Time` |
+| `Spa__ClientId` | Client id of the *Birchwood Help Desk Web* registration (web app sign-in) |
+| `Spa__ApiScope` | `api://<api-client-id>/access_as_user` |
+| `Authorization__RoleSource` | `Combined` (default: roles from Entra groups **or** set in the app, highest wins) or `Directory` (Entra groups only; the app's role editor becomes read-only) |
+| `Attachments__Scanner__Mode` | `Command` to scan each upload with a command-line scanner, `None` (default) to rely on server antivirus |
+| `Attachments__Scanner__Command` | Placeholder example: `C:\Program Files\Windows Defender\MpCmdRun.exe` |
+| `Attachments__Scanner__Arguments__0..n` | Placeholder example: `-Scan`, `-ScanType`, `3`, `-File`, `{file}`, `-DisableRemediation` |
+| `Attachments__Scanner__Required` | `true` in production: the app refuses to start without a scanner |
+
+The scanner is fail-closed: an upload is refused if the scanner reports a threat, times out or returns an unknown exit code. The Defender arguments above are an untested example; confirm them with IT security on the real server.
 
 Development sign-in cannot be enabled in Production: the app refuses to start.
 

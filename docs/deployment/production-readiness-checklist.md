@@ -16,7 +16,8 @@ tags: [deployment, checklist]
 ## Product
 
 - [x] Phase 1: backend, database, authorization, audit, attachments, SLA engine, backups
-- [ ] Phase 2: both portals running on the API, responsive, tested on a plant-floor PC, a tablet and a phone
+- [x] Phase 2: both portals running on the API, responsive layouts tested in desktop, tablet and phone browser sizes (automated)
+- [ ] Phase 2 checked by hand on a real plant-floor PC, tablet and phone
 - [ ] Real locations, departments and SLA targets entered by an Admin
 - [ ] Notifications (Phase 4) approved, or a manual process agreed in the meantime
 - [ ] Short user guide for employees and IT

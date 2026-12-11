@@ -1,0 +1,90 @@
+---
+title: Front end (web app)
+date: 2026-12-11
+tags: [architecture, frontend, phase-2]
+---
+
+# Front end (web app)
+
+One React + TypeScript app in `web/` serves both the **employee portal** (`/`) and the **IT Desk** (`/desk`). It is built three ways from the same code.
+
+| Build | Command | Output | Talks to |
+|---|---|---|---|
+| Development | `npm run dev` | Vite dev server on :5173, `/api` proxied to :5114 | Local API, development sign-in |
+| Production | `npm run build` | `server/src/Birchwood.HelpDesk.Api/wwwroot` | The same IIS site's API, Microsoft Entra ID sign-in |
+| Public demo | `npm run build:demo` | `web/dist-demo` (GitHub Pages) | Nothing: fictional data in the browser |
+
+## Why React, TypeScript and Vite
+
+Version 2 was plain HTML and JavaScript with all state in `localStorage`. Version 3 has about 25 screens, three roles, concurrency handling and an auth layer, so it needed components and type checking. The full reasoning is in [decisions](decisions.md) (ADR 18). Runtime dependencies are kept to five: `react`, `react-dom`, `react-router`, `lucide-react` (icons) and `@azure/msal-browser` (Microsoft sign-in). There is no UI kit, CSS framework or state library; the design system is about 450 lines of plain CSS.
+
+## Structure
+
+```
+web/src/
+  api/        types.ts (mirrors the C# DTOs) · api.ts (HelpDeskApi interface, ApiError) · http.ts (real API) · demo.ts (demo only)
+  auth/       session.tsx (who is signed in, which back end) · entra.ts (MSAL) · SignIn.tsx
+  components/ ui.tsx (buttons, fields, badges, tables, SLA timer, skeletons…) · feedback.tsx (toasts, dialogs, confirm) · shell.tsx · guards.tsx
+  tickets/    parts.tsx: conversation, timeline, attachments, composer (shared by portal and desk)
+  portal/     Home, Submit, My tickets, Ticket view, Profile
+  desk/       Overview, TicketQueue (all/mine/unassigned/critical), TicketWorkspace, admin/Administration, Settings, placeholders
+  styles/     tokens.css (colors, light and dark) · base.css · components.css
+```
+
+Screens only call the `HelpDeskApi` interface. The demo build swaps in `DemoApi`; the production build doesn't contain it, which was checked by searching the built files.
+
+## Sign-in and tokens
+
+- **Production (Entra ID).** MSAL redirect sign-in. Tokens are kept in `sessionStorage` (cleared when the tab closes) and sent as `Authorization: Bearer`. There are no cookies, so cross-site request forgery doesn't apply. The settings come from `GET /api/client-config`, so no tenant or client id is built into the bundle.
+- **Development.** A picker of the fictional seeded accounts. The chosen email is kept in `sessionStorage` and sent as `X-Dev-User`. The server only accepts that header in Development/Testing (see [security model](security-model.md)).
+- **Demo.** The same picker, against `DemoApi`.
+- `localStorage` holds one thing: the theme preference (`bw.pref.theme`). Tickets, people and permissions always come from the server.
+
+## Permissions in the browser
+
+`RequireRole` hides the IT Desk from employees and Administration from technicians. This is for tidiness only: every API call is checked on the server, and the end-to-end tests call the API directly to prove it.
+
+## Keeping data fresh, and concurrent edits
+
+- `useAsync(load, deps, pollMs)` refreshes while the tab is visible (every 30 s for queues and the dashboard, 20 s for an open ticket) and again when the tab becomes visible. Errors during a background refresh keep the last good data.
+- **The ticket workspace never overwrites silently.** Edits are a local draft based on the ticket's `rowVersion`.
+  - If a background refresh brings a newer version while there are no edits, the screen updates.
+  - If there are edits, a warning banner appears instead and the edits are kept.
+  - Saving on an old version gets a 409 from the server, and the banner offers **Load latest, keep my edits**. This re-applies only the fields this technician changed on top of the other person's version, for review and saving.
+  - Assigning, replying and uploading don't conflict, because the server applies them to the latest version.
+
+## UI components (design system)
+
+| Component | Purpose |
+|---|---|
+| `Button` | `primary` (Birchwood red), `default`, `ghost`, `danger`, `internal` (amber, for IT-only actions); sizes sm/md/lg; busy spinner |
+| `Field` + `Input/Select/TextArea` | Label, hint and error wired with `aria-describedby`; invalid state |
+| `StatusBadge`, `PriorityBadge` | Consistent colors. P1 is solid red with an icon; others are tinted |
+| `SlaTimer` | Countdown with ok/warn/breached colors and an optional bar |
+| `Panel`, `PageHeader`, `Banner` | Layout and messages (info, warn, error, critical) |
+| `Skeleton`, `SkeletonRows`, `EmptyState`, `ErrorState` | Loading, empty and failure states on every list |
+| `Dialog`, `useConfirm`, `useToast` | Native `<dialog>` (focus trap and Escape for free), confirmations, toasts |
+| `Composer` | Two tabs, **Public reply** and **Internal note**. Internal mode turns the whole box amber with a lock icon and the text "Only IT staff can see internal notes. Dana will not see this"; the button reads "Add internal note" |
+| `Conversation` | Internal notes are amber with a dashed border and an "Internal note · IT only" badge |
+
+**Design rules.**
+- Look: white and light-gray surfaces, Birchwood red (#c4161c) only for primary actions, P1 and the current location. 4–8 px corner radius, Segoe UI/system font, 13–14 px body text.
+- Motion and theme: no decorative animation; transitions are limited to the mobile menu. Dark mode follows the system or a manual choice.
+- Breakpoints:
+  - Below 1600 px the queue folds location and created date into the subject line.
+  - Below 1180 px the side panel narrows.
+  - Below 960 px the sidebar becomes a menu and ticket details stack under the conversation.
+  - Below 640 px queues become cards.
+
+## Public demo vs. the real application
+
+| | GitHub Pages demo | Internal application |
+|---|---|---|
+| Data | Fictional, `sessionStorage` in that tab | SQL Server |
+| Server calls | None (tested: no request leaves the page, no `/api` calls) | Same-origin API |
+| Sign-in | Fictional picker, labeled "Demonstration" | Entra ID |
+| People | `*@birchwood-demo.test` only (tested) | Company accounts |
+
+The demo is not deployed yet: `main` and GitHub Pages are unchanged until you approve.
+
+Related: [Architecture overview](architecture-overview.md), [Security model](security-model.md), [API overview](api-overview.md), [Decisions](decisions.md)

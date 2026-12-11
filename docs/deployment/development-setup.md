@@ -57,6 +57,60 @@ export BW_TEST_SQL="Server=localhost,14333;User Id=sa;Password=<your-password>;T
 dotnet test server
 ```
 
+## Web app
+
+Needs Node.js 22 or newer. From `web/`:
+
+```bash
+npm ci
+```
+
+```bash
+npm run dev
+```
+
+This serves the app on `http://localhost:5173` and forwards `/api` to the API on port 5114. With development sign-in the app shows a picker of the fictional accounts; any other email signs in as a new Requester.
+
+Other commands:
+
+| Command | What it does |
+|---|---|
+| `npm run build` | Builds the real app into the API's `wwwroot` (served by the API at the same address) |
+| `npm run build:demo` | Builds the GitHub Pages demo into `dist-demo/`: fictional data in the browser, no API calls |
+| `npx tsc -b` | Type check |
+
+To fill a local API with realistic fictional tickets (it refuses anything but localhost):
+
+```bash
+node server/scripts/dev/seed-sample-tickets.mjs http://localhost:5114
+```
+
+## Browser tests (Playwright)
+
+The end-to-end tests drive real browser sessions against the API on port 5114, which serves the built app. Use a separate database (for example `BirchwoodHelpDesk_E2E`) and raise the rate limits for that API only, because the tests act faster than a person:
+
+```bash
+export RateLimiting__RequestsPerMinute=5000 RateLimiting__WritesPerMinute=2000 RateLimiting__UploadsPerMinute=500
+```
+
+Build with `npm run build`, start the API in Development, then from `web/`:
+
+```bash
+npx playwright test
+```
+
+This runs the desktop suite plus the layout checks at tablet and phone sizes. To test persistence, stop and restart the API after a full run, then:
+
+```bash
+E2E_AFTER_RESTART=1 npx playwright test --project=after-restart
+```
+
+The demo build has its own suite, which starts its own preview server:
+
+```bash
+npx playwright test -c playwright.demo.config.ts
+```
+
 ## Database changes
 
 After changing an entity:

@@ -6,12 +6,80 @@ tags: [status, testing]
 
 # Test results
 
-## Environment
+## Phase 2 (11 Dec 2026)
+
+Final run, all on the same code that is committed:
+
+| Suite | Result |
+|---|---|
+| Backend integration tests (`dotnet test server`): the 66 Phase 1 tests unchanged, plus 43 new | **109 passed**, 0 failed |
+| Browser tests (`npx playwright test`): 32 desktop tests plus 4 layout tests at desktop, tablet and phone size | **44 passed**, 0 failed |
+| Persistence: API process stopped (health check confirmed down), restarted, then `after-restart` project | **1 passed** |
+| Public demo build (`playwright.demo.config.ts`), desktop and phone | **2 passed** |
+| Type check (`tsc -b`), `npm audit` (production and all) | Pass, 0 vulnerabilities |
+
+The browser tests use real Chromium sessions against the development API and SQL Server 2022. Each person (administrator, two technicians, two employees, plus new accounts made during the test) has their own browser context, so this is the same as separate computers sharing one server.
+
+### Security review of Phase 1 (new backend tests)
+
+| Check | Verified by | Result |
+|---|---|---|
+| Entra groups and in-app roles can't combine into unintended admin rights; `Directory` mode ignores in-app roles | `SecurityReviewTests` role-source tests | Pass |
+| Bootstrap admin applies only the first time an account is linked, so removing a person's admin role sticks | `SecurityReviewTests` | Pass |
+| Tokens from another tenant, guest accounts and email conflicts refused | `SecurityReviewTests` | Pass |
+| Production refuses to start with missing or multi-tenant Entra settings, or a required scanner that isn't configured | `AuthModeGuardTests`, `SecurityReviewTests` | Pass |
+| Revoking access: deactivation and demotion take effect on the next request | `SecurityReviewTests`, `admin.spec` | Pass |
+| Internal notes and IT-only files absent from every requester response and requester notification | `SecurityReviewTests`, `workflow.spec` | Pass |
+| Upload scanner: clean accepted, infected and scanner errors refused (fail closed) | `SecurityReviewTests` with a test scanner | Pass |
+| App database login can't change or delete audit entries or the schema (11 tampering statements fail, normal work succeeds) | `DatabasePermissionTests` | Pass |
+| SLA targets and impact-to-priority rules are data, editable by admins | `SecurityReviewTests`, `admin.spec` | Pass |
+
+### Browser tests mapped to the Phase 2 checklist
+
+| Requirement | Test | Result |
+|---|---|---|
+| Employee submits; profile filled in; screenshot attached | `workflow.spec` 1 | Pass |
+| Technician sees it in a separate session and assigns it | `workflow.spec` 2 | Pass |
+| Employee sees the assignment | `workflow.spec` 3 | Pass |
+| Public reply and internal note; IT-only file | `workflow.spec` 4–5 | Pass |
+| Employee can't see the note or the IT-only file (page and API, 404 on the file) | `workflow.spec` 6 | Pass |
+| Attachment download matches the upload byte for byte | `workflow.spec` 7 | Pass |
+| Status changes; employee reply moves Waiting back to Open | `workflow.spec` 8 | Pass |
+| Resolve with notes; employee sees resolution and reopens | `workflow.spec` 9–10 | Pass |
+| Employee ticket list and search | `workflow.spec` 11 | Pass |
+| Administrator adds a user, grants and removes IT Staff, deactivates; last-admin protection; reference data and SLA edits audited | `admin.spec` (5) | Pass |
+| Restricted pages and APIs refused; ownership; disguised files rejected; CSP and no-store headers | `security.spec` (8) | Pass |
+| Concurrent edits: stale save refused without losing the editor's changes, merge; background-change warning; parallel assignment | `concurrency.spec` (3) | Pass |
+| Queue search, filters, sorting, critical marking, bulk assign, saved views, overview counts match the queue, auto-refresh | `queue.spec` (5) | Pass |
+| Desktop, tablet and phone layouts: no sideways scrolling, navigation works | `layout.spec` (4 × 3 sizes) | Pass |
+| Data after server restart | `restart.spec` | Pass |
+| Public demo: labelled, fictional addresses only, no requests leave the page's own server, internal notes hidden from employees | `demo.spec` | Pass |
+
+### Bugs found by Phase 2 testing and fixed
+
+1. Administration tabs linked to wrong addresses (for example `/desk/admin/users/roles`). Fixed, and a test now clicks every tab.
+2. Two search boxes had the same accessible name, confusing screen readers. Renamed.
+3. The phone account button had no accessible name. Added.
+4. Ticket table cut off on 1440 px screens; closed phone menu left a shadow on the screen edge; wrong active tab highlight. Fixed after reviewing screenshots.
+5. Contact field was pre-filled with the email instead of the phone number. Fixed.
+6. On phones, ticket details appeared above the conversation. The conversation now comes first.
+7. The employee's ticket banner ignored the assigned technician. Fixed.
+
+### Not tested in Phase 2
+
+- Sign-in with a real Microsoft Entra tenant (MSAL is built and type-checked, but only development sign-in was run).
+- IIS on Windows Server, and the Microsoft Defender scanner command.
+- Real devices: only browser emulation of tablet and phone sizes, in Chromium. Safari and Firefox not run.
+- Load with 400 users.
+
+## Phase 1
+
+### Environment
 
 - Ubuntu 24.04 cloud container, .NET SDK 10.0.116, SQL Server 2022 (Developer edition, Docker image `mssql/server:2022-latest`).
 - **Not** tested on Windows Server or IIS, with a real Entra ID tenant, or in a browser. The new front end doesn't exist yet (Phase 2).
 
-## Automated integration tests: 66 passed, 0 failed (run 3 times, 11 Dec 2026)
+### Automated integration tests: 66 passed, 0 failed (run 3 times, 11 Dec 2026)
 
 `dotnet test server`. Each test group starts the real API in-process against its own new SQL Server database, created with the real migrations, and deletes it afterwards. No test databases were left behind.
 
@@ -35,7 +103,7 @@ tags: [status, testing]
 | Reference data, SLA admin, assets | Admin CRUD; inactive location rejected on new tickets; SLA change applies to new tickets; asset refresh/warranty flags; asset ↔ ticket link | Pass |
 | OpenAPI | `/openapi/v1.json` served when enabled | Pass |
 
-## Manual checks
+### Manual checks
 
 | Check | Result |
 |---|---|
@@ -44,7 +112,7 @@ tags: [status, testing]
 | Backup, verify, test restore, drop live database, full restore, audit trigger intact | Pass. See [Backup and restore](../deployment/backup-and-restore.md) |
 | `dotnet list package --vulnerable --include-transitive` | No vulnerable packages (after pinning `Microsoft.Bcl.Cryptography` 10.0.16) |
 
-## Bugs found by testing and fixed
+### Bugs found by testing and fixed
 
 1. Development sign-in overwrote a person's stored display name with their email prefix. Fixed: the name is only updated when the token supplies one.
 2. The dashboard's workload query couldn't be translated to SQL (500 error). Fixed.
@@ -52,8 +120,8 @@ tags: [status, testing]
 4. Listing tickets without `page`/`pageSize` returned 400. Fixed: both are optional.
 5. A transitive dependency had a known high-severity vulnerability (GHSA-jhxf-6qff-p2jg). Fixed by pinning the patched version.
 
-## Not yet tested
+### Not tested in Phase 1
 
-Mobile responsiveness and the browser UI (Phase 2); real Entra ID tokens; IIS on Windows; actually sending notifications (Phase 4); load testing with 400 users. A short load test is planned before the pilot.
+Real Entra ID tokens; IIS on Windows; actually sending notifications (Phase 4); load testing with 400 users. A short load test is planned before the pilot.
 
 Related: [Phase 1 report](phase-1-report.md), [Security checklist](../deployment/security-checklist.md)

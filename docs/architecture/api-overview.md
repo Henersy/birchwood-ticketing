@@ -31,6 +31,13 @@ The full, always-current reference is the OpenAPI document at `/openapi/v1.json`
 | GET/POST/PUT | `/api/admin/{categories,locations,departments}…` | Admin | Reference data (deactivate rather than delete) |
 | GET/PUT | `/api/admin/sla-policies…` | Admin | SLA targets and escalation |
 | GET | `/api/admin/audit` | Admin | Search the audit trail |
+| GET | `/api/admin/roles` | Admin | Roles with member counts (Phase 2) |
+| GET | `/api/admin/settings` | Admin | Read-only server settings: role source, sign-in mode, limits, scanner (Phase 2) |
+| GET/PUT | `/api/admin/impact-rules…` | Admin | Business impact → priority and "alert immediately" rules (Phase 2) |
+| GET | `/api/client-config` | Anyone | Sign-in mode and the web app's Entra identifiers; no secrets (Phase 2) |
+| GET | `/api/dev/accounts` | Anyone, **Development mode only** | Fictional accounts for the sign-in picker; not mapped in Entra mode (Phase 2) |
+| PUT | `/api/me` | Signed in | Update your own phone and contact details only (Phase 2) |
+| GET/POST/DELETE | `/api/saved-views…` | IT Staff | Each technician's private saved queue filters (Phase 2) |
 
 Errors use RFC 7807 problem details (`application/problem+json`). Codes: 400 validation or business rule, 401 not signed in, 403 not allowed, 404 not found or not yours, 409 conflict, 429 rate limited.
 

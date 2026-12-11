@@ -13,7 +13,7 @@ tags: [architecture, security]
 | `EntraId` (default) | Production and any environment without explicit configuration | Microsoft Entra ID access tokens validated by Microsoft.Identity.Web. Employees use their existing Microsoft 365 account (single sign-on). Startup **fails** if `AzureAd:TenantId`/`ClientId` are missing |
 | `Development` | Developer PCs and automated tests only | The `X-Dev-User` header names a fictional user. Allowed only when the environment is `Development`/`Testing` **and** `Authentication:Development:Enabled=true`. Any other combination stops the app at startup (covered by tests). Responses carry `X-HelpDesk-Auth-Mode: Development` so the UI can show a warning banner |
 
-The insecure "switch user" button from version 1 does not exist in Entra ID mode; a development-only user picker returns in Phase 2.
+The insecure "switch user" button from version 1 does not exist in Entra ID mode. The web app shows a picker of fictional accounts only when the server reports Development mode (Phase 2).
 
 **Sessions and tokens:** the API is stateless and accepts bearer tokens only, with no cookies, so cross-site request forgery doesn't apply. Tokens are short-lived (Entra default about 60–90 minutes) and renewed silently by MSAL in the browser (Phase 2). Disabling the account in Entra ID stops new tokens being issued; deactivating the person in the help desk blocks them immediately.
 
@@ -22,8 +22,13 @@ The insecure "switch user" button from version 1 does not exist in Entra ID mode
 On each request `UserProvisioning`:
 1. Reads the Entra object id (`oid`), email (`preferred_username`) and name.
 2. Finds the `Users` row by object id, or links a row an Admin pre-created by email, or creates a new **Requester**.
-3. Makes the person an Administrator only if their object id is listed in `Authorization:BootstrapAdminObjectIds`.
-4. Computes the **effective role**: the highest of the database role, any mapped Entra security group (`Authorization:GroupRoles`) and any app role (`HelpDesk.ITStaff`, `HelpDesk.Administrator`).
+3. Makes the person an Administrator only if their object id is listed in `Authorization:BootstrapAdminObjectIds`, and **only when the account is first created or linked**. If another Admin later demotes them, the demotion sticks.
+   - Tokens must come from the configured tenant (`tid`), and the app refuses to start with `common`/`organizations` or a non-GUID tenant.
+   - B2B guests are never linked to an existing record by email. A sign-in whose email belongs to a different account is denied and audited (`SignInDenied`).
+4. Records the role the directory grants (`DirectoryRole`, shown to Admins) and computes the **effective role**:
+   - **`Authorization:RoleSource = Combined`** (default): the highest of the database role, any mapped Entra security group (`Authorization:GroupRoles`) and any app role (`HelpDesk.ITStaff`, `HelpDesk.Administrator`).
+   - **`RoleSource = Directory`**: only Entra groups and app roles count. In-app role edits are refused (409), so a stale in-app role can never grant access.
+   - Blank or unknown group ids grant nothing.
 5. Adds the app's own claims (`bw_uid`, `bw_role`), kept separate from token role claims so the two can't be confused.
 
 ## Permissions
@@ -58,7 +63,12 @@ On each request `UserProvisioning`:
   - Limits: 10 MB per file and 20 files per ticket.
   - Storage: files get a random name in a folder outside the web root (startup refuses a folder inside it), with a SHA-256 hash recorded.
   - Downloads: always served as downloads (`Content-Disposition: attachment`, `nosniff`), only to people allowed to see the ticket, and every download is audited.
-  - Virus scanning: there is a hook for an antivirus scanner (`IAttachmentScanner`), but no scanner is connected yet.
+  - Virus scanning (`Attachments:Scanner`):
+    - `Mode=Command` runs an approved command-line scanner on each upload before it is saved, without a shell, with a timeout. For example Microsoft Defender's `MpCmdRun.exe -Scan -ScanType 3 -File {file} -DisableRemediation`, which is untested here.
+    - Results: infected → 400 and an `AttachmentRejectedMalware` audit entry. Scanner error → 503 and `AttachmentScanFailed` (fail closed).
+    - With `Required=true` the app won't start unless a scanner is configured.
+    - Each file records `ScanStatus` (NotScanned/Clean).
+    - Until a scanner is approved, uploads rely on the server's own antivirus.
 - **Rate limiting:** per signed-in user (per IP address before sign-in). 300 requests, 30 changes and 10 uploads per minute; over that limit returns 429.
 - **Response headers:** `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, a strict `Content-Security-Policy`, `Referrer-Policy: no-referrer`, `Permissions-Policy`. In production, HSTS and HTTPS redirection are on.
 - **Errors:** outside Development, error responses contain a reference id but no stack traces.
@@ -66,6 +76,25 @@ On each request `UserProvisioning`:
   - Development: connection strings go in user-secrets.
   - Production: environment variables, IIS settings, or Windows authentication to SQL Server (no password at all).
   - A future Entra client secret or certificate belongs in the server's certificate store or a vault.
-- **Audit trail:** every insert, update and delete on audited tables is recorded with the actor, IP address, correlation id and old/new values, plus security events. A database trigger makes the log append-only.
+- **Audit trail:** every insert, update and delete on audited tables is recorded with the actor, IP address, correlation id and old/new values, plus security events. A database trigger makes the log append-only, and the least-privilege role in `server/scripts/sql/app-permissions.sql` denies the app's login `UPDATE`, `DELETE`, `ALTER` and `TAKE OWNERSHIP` on `AuditLogs`, as well as schema changes. A test signs in as that login and checks that 11 tampering statements all fail while normal work succeeds.
+  - **Limit:** a database administrator (`sysadmin` or `db_owner`) can still disable the trigger and change rows; no in-database control can stop the server's own administrators. If the company needs tamper evidence against DBAs, turn on SQL Server Audit to a separate, write-once location and consider SQL Server ledger tables (2022+). Keep DBA and help desk admin roles with different people where possible.
 
-Related: [Decisions](decisions.md), [Entra ID app registration](../deployment/entra-id-app-registration.md), [Security checklist](../deployment/security-checklist.md)
+## Internal notes never reach employees
+
+Internal comments, internal activity entries and IT-only attachments are removed in the database query for requesters. Tests check every path an employee can use:
+- **Ticket responses:** ticket detail, ticket lists, and search on the note's own text (nothing found).
+- **Notifications:** adding an internal note creates no notification, and later public-reply notifications don't contain the note text.
+- **Files:** an employee asking for an IT-only file by its id gets 404 (end-to-end test).
+- **The screen:** the employee's page and raw API response for the same ticket contain neither the note nor the internal file (end-to-end test).
+
+CSV export isn't built yet (Phase 3/6). When it is, it must reuse the same query.
+
+Known minor leak: adding an internal note updates the ticket's "last updated" time, which the employee can see. It reveals that IT did something, but not what.
+
+## Web app (Phase 2)
+
+- The same IIS site serves the SPA, so the CSP for app pages is `default-src 'self'`, plus the Microsoft sign-in origin for `frame-src`/`connect-src` in Entra mode. API responses keep `default-src 'none'` and `Cache-Control: no-store`.
+- Tokens live in `sessionStorage`. `localStorage` holds only the theme. React escapes all text, and the app doesn't use `dangerouslySetInnerHTML`.
+- Hiding screens in the browser is cosmetic; the end-to-end tests call the API directly as each role to prove the server refuses.
+
+Related: [Front end](frontend.md), [Decisions](decisions.md), [Entra ID app registration](../deployment/entra-id-app-registration.md), [Security checklist](../deployment/security-checklist.md)
