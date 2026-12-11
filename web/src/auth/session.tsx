@@ -60,7 +60,7 @@ async function createBackend(onUnauthorized: () => void): Promise<{ mode: Mode; 
     const api = new HttpApi(async (h) => {
       const email = sessionStorage.getItem(DEV_KEY);
       if (email) h.set("X-Dev-User", email);
-    }, onUnauthorized);
+    }, onUnauthorized, async () => sessionStorage.getItem(DEV_KEY));
     return {
       mode: "Development", environment: config.environment, accounts,
       backend: {
@@ -76,7 +76,7 @@ async function createBackend(onUnauthorized: () => void): Promise<{ mode: Mode; 
   if (!config.entra) throw new Error("Sign-in isn't configured on the server yet (Spa:ClientId / Spa:ApiScope). Contact IT.");
   const { createEntraAuth } = await import("./entra");
   const entra = await createEntraAuth(config.entra);
-  const api = new HttpApi(async (h) => h.set("Authorization", `Bearer ${await entra.token()}`), onUnauthorized);
+  const api = new HttpApi(async (h) => h.set("Authorization", `Bearer ${await entra.token()}`), onUnauthorized, () => entra.token());
   return {
     mode: "EntraId", environment: config.environment, accounts: [],
     backend: { api, restore: entra.restore, signIn: async () => { await entra.signIn(); return false; }, signOut: entra.signOut },

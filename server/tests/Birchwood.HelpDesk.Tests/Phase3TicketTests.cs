@@ -286,6 +286,19 @@ public class Phase3TicketTests(TestApp app) : IClassFixture<TestApp>
     }
 
     [Fact]
+    public async Task People_search_is_IT_only_needs_two_characters_and_returns_active_people()
+    {
+        Assert.Equal(HttpStatusCode.Forbidden, (await app.As(People.Dana).GetAsync("/api/people?q=chris")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await app.Anonymous().GetAsync("/api/people?q=chris")).StatusCode);
+        var none = await (await app.As(People.Jordan).GetAsync("/api/people?q=c")).ReadAsync<List<PersonSearchDto>>();
+        Assert.Empty(none);
+        var found = await (await app.As(People.Jordan).GetAsync("/api/people?q=chris")).ReadAsync<List<PersonSearchDto>>();
+        var chris = Assert.Single(found, p => p.Email.StartsWith(People.Chris, StringComparison.Ordinal));
+        Assert.Equal("Chris Romero", chris.Name);
+        Assert.Equal(HttpStatusCode.BadRequest, (await app.As(People.Jordan).GetAsync("/api/people?q=" + new string('x', 101))).StatusCode);
+    }
+
+    [Fact]
     public async Task Assignment_suggestions_rank_by_availability_and_skill_and_auto_assign_is_off_until_enabled()
     {
         await using var own = new TestApp();

@@ -1,10 +1,15 @@
-import { AlarmClock, CheckCircle2, Clock, Hourglass, Inbox, ListTodo, RefreshCw, Siren, UserCheck } from "lucide-react";
+import { History, Megaphone, AlarmClock, CheckCircle2, Clock, Hourglass, Inbox, ListTodo, RefreshCw, Siren, UserCheck } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { useSession } from "../auth/session";
 import { Banner, Button, EmptyState, ErrorState, InternalBadge, PageHeader, Panel, RelTime, Skeleton, SlaTimer, StatusBadge } from "../components/ui";
 import { useDocumentTitle, useNow } from "../lib/hooks";
+import { useEffect, useState } from "react";
 import { useDashboard } from "./DeskLayout";
+import { api } from "../api/api";
+import { useAsync } from "../lib/hooks";
+import { useLive } from "../lib/realtime";
+import { IncidentStatusPill } from "./Incidents";
 
 function Metric({ label, value, to, icon, tone, testId }: { label: string; value: number | undefined; to: string; icon: ReactNode; tone?: "critical" | "warn"; testId: string }) {
   const cls = ["metric", tone === "critical" && (value ?? 0) > 0 && "metric-critical", tone === "warn" && (value ?? 0) > 0 && "metric-warn"].filter(Boolean).join(" ");
@@ -22,12 +27,17 @@ export function Overview() {
   const dash = useDashboard();
   const now = useNow();
   const d = dash.data;
+  const [pollMs, setPollMs] = useState(60_000);
+  const incidents = useAsync(() => api().incidents({ status: "active", pageSize: 10 }), [], pollMs);
+  const recent = useAsync(() => api().recent(), []);
+  const live = useLive(["incidentChanged"], () => incidents.reload(), { pollMs: 60_000 });
+  useEffect(() => setPollMs(live), [live]);
   if (dash.error && !d) return <div className="page"><div className="panel"><ErrorState error={dash.error} onRetry={dash.reload} /></div></div>;
   const maxLoad = Math.max(1, ...(d?.workload.map((w) => w.open) ?? [1]));
 
   return (
     <div className="page stack-lg">
-      <PageHeader title="Overview" description={`Welcome back, ${me?.displayName.split(" ")[0]}. Figures refresh automatically every 30 seconds.`}
+      <PageHeader title="Overview" description={`Welcome back, ${me?.displayName.split(" ")[0]}. Figures update automatically.`}
         actions={<Button size="sm" variant="ghost" icon={<RefreshCw />} onClick={() => void dash.reload()}>Refresh</Button>} />
 
       {d && d.critical > 0 && (
@@ -69,6 +79,24 @@ export function Overview() {
               )}
           </Panel>
 
+          <Panel title="Active incidents" id="incidents" flush actions={<Link to="/desk/incidents" className="btn btn-ghost btn-sm">All incidents</Link>}>
+            {!incidents.data ? <div className="stack" style={{ padding: 16 }}><Skeleton /></div>
+              : incidents.data.items.length === 0 ? <EmptyState icon={<Megaphone />} title="No active incidents">Declare one from a ticket when several people are hit by the same outage.</EmptyState>
+              : (
+                <div className="list">
+                  {incidents.data.items.map((i) => (
+                    <Link key={i.number} to={`/desk/incidents/${i.number}`} className="list-item" style={i.isMajor ? { boxShadow: "inset 3px 0 0 var(--brand)" } : undefined}>
+                      <div className="grow">
+                        <div className="truncate"><span className="ticket-id">{i.displayNumber}</span> · <strong>{i.title}</strong>{i.isMajor && <> <span className="badge badge-critical">Major</span></>}</div>
+                        <div className="muted xsmall truncate">{i.locations.join(", ") || "No sites listed"} · {i.linkedTickets} linked ticket{i.linkedTickets === 1 ? "" : "s"} · {i.owner ? `Owner ${i.owner.name}` : "No owner"}</div>
+                      </div>
+                      <IncidentStatusPill status={i.status} label={i.statusLabel} />
+                    </Link>
+                  ))}
+                </div>
+              )}
+          </Panel>
+
           <Panel title="Recent activity" id="activity" flush>
             {!d ? <div className="stack" style={{ padding: 16 }}><Skeleton /><Skeleton /><Skeleton /></div>
               : d.recentActivity.length === 0 ? <EmptyState title="No activity yet" />
@@ -97,7 +125,7 @@ export function Overview() {
                 <div className="bars" role="table" aria-label="Open tickets per technician">
                   {d.workload.map((w) => (
                     <Link key={w.technicianId} role="row" className="bar-row" to={`/desk/tickets?assignee=${w.technicianId}`} style={{ color: "var(--text)" }}>
-                      <span role="cell" className="truncate">{w.name}</span>
+                      <span role="cell" className="truncate">{w.availability && <span className={`avail avail-${w.availability}`} title={w.availability}><span className="sr-only">{w.availability}</span></span>} {w.name}</span>
                       <span role="cell" className="bar-track" aria-label={`${w.open} open, ${w.critical} critical, ${w.overdue} overdue`}>
                         <span className="bar-fill crit" style={{ width: `${(w.critical / maxLoad) * 100}%` }} />
                         <span className="bar-fill over" style={{ width: `${(Math.max(0, w.overdue - w.critical) / maxLoad) * 100}%` }} />
@@ -109,6 +137,21 @@ export function Overview() {
                 </div>
                 <div className="legend"><span><i style={{ background: "var(--brand)" }} />Critical</span><span><i style={{ background: "var(--warning)" }} />Overdue</span><span><i style={{ background: "var(--text-3)" }} />Other open</span></div>
                 {d.unassigned > 0 && <p className="small"><Link to="/desk/unassigned">{d.unassigned} unassigned</Link> waiting for an owner.</p>}
+              </div>
+            )}
+        </Panel>
+
+        <Panel title="Recently viewed" id="recently-viewed" flush>
+          {!recent.data ? <div className="stack" style={{ padding: 16 }}><Skeleton /></div>
+            : recent.data.length === 0 ? <EmptyState icon={<History />} title="Nothing yet">Tickets you open show up here.</EmptyState>
+            : (
+              <div className="list">
+                {recent.data.slice(0, 8).map((r) => (
+                  <Link key={r.ticket.number} to={`/desk/tickets/${r.ticket.number}`} className="list-item">
+                    <div className="grow truncate small"><span className="ticket-id">{r.ticket.displayNumber}</span> · {r.ticket.subject}</div>
+                    <span className="muted xsmall nowrap"><RelTime iso={r.viewedAt} now={now} /></span>
+                  </Link>
+                ))}
               </div>
             )}
         </Panel>

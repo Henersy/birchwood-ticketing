@@ -264,6 +264,8 @@ public sealed class SkillsRequest
     [Required, MaxLength(20)] public List<int> CategoryIds { get; set; } = [];
 }
 
+public sealed record PersonSearchDto(int Id, string Name, string Email, string? Department, string? Location, int? LocationId, int? DepartmentId);
+
 public sealed record RecentTicketDto(TicketSummaryDto Ticket, DateTimeOffset ViewedAt);
 
 public sealed record NotificationDto(long Id, InAppKind Kind, string Title, string? Body, string? Link, DateTimeOffset CreatedAt, bool IsRead);

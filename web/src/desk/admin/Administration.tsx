@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import { NavLink, Navigate, Route, Routes } from "react-router";
 import { api, ApiError, displayMessage } from "../../api/api";
 import type {
-  AdminUser, AuditEntry, ImpactRule, ReferenceItem, ReferenceKind, Role, SlaPolicy, TicketPriority,
+  AdminUser, AuditEntry, CalendarMode, ImpactRule, ReferenceItem, ReferenceKind, Role, SlaPolicy, TicketPriority,
 } from "../../api/types";
 import { useSession } from "../../auth/session";
 import { Dialog, useConfirm, useToast } from "../../components/feedback";
@@ -12,6 +12,7 @@ import {
 } from "../../components/ui";
 import { formatDateTime, formatMinutes } from "../../lib/format";
 import { useAsync, useDebounced, useDocumentTitle } from "../../lib/hooks";
+import { AutomationAdmin, CalendarsAdmin, DemoDefaults, EscalationAdmin, PersonPicker, RequestTypesAdmin, TemplatesAdmin } from "./ServiceDeskAdmin";
 
 const ROLE_OPTIONS: { value: Role; label: string }[] = [
   { value: "Requester", label: "Requester" }, { value: "ITStaff", label: "IT Staff" }, { value: "Administrator", label: "Administrator" },
@@ -21,7 +22,8 @@ const roleLabel = (r: Role | null | undefined) => ROLE_OPTIONS.find((o) => o.val
 const TABS = [
   { to: "users", label: "Users" }, { to: "roles", label: "Roles" }, { to: "locations", label: "Locations" },
   { to: "departments", label: "Departments" }, { to: "categories", label: "Categories" }, { to: "sla", label: "SLA & priority" },
-  { to: "audit", label: "Audit log" },
+  { to: "calendars", label: "Business hours" }, { to: "escalation", label: "Escalation" }, { to: "requests", label: "Request types" },
+  { to: "templates", label: "Templates" }, { to: "automation", label: "Automation" }, { to: "audit", label: "Audit log" },
 ];
 
 /** Administrator screens. The route is wrapped in RequireRole("admin"); the server independently rejects non-admins (403). */
@@ -43,6 +45,11 @@ export function Administration() {
         <Route path="departments" element={<ReferenceAdmin kind="departments" title="Departments" noun="department" />} />
         <Route path="categories" element={<ReferenceAdmin kind="categories" title="Ticket categories" noun="category" />} />
         <Route path="sla" element={<SlaAdmin />} />
+        <Route path="calendars" element={<CalendarsAdmin />} />
+        <Route path="escalation" element={<EscalationAdmin />} />
+        <Route path="requests" element={<RequestTypesAdmin />} />
+        <Route path="templates" element={<TemplatesAdmin />} />
+        <Route path="automation" element={<AutomationAdmin />} />
         <Route path="audit" element={<AuditAdmin />} />
       </Routes>
     </div>
@@ -195,8 +202,17 @@ function EditUserDialog({ user, lookups, onClose, onSaved }: { user: AdminUser |
   const toast = useToast();
   const [dept, setDept] = useState("");
   const [loc, setLoc] = useState("");
+  const [manager, setManager] = useState<{ id: number; name: string } | null>(null);
+  const [skills, setSkills] = useState<number[]>([]);
   const [key, setKey] = useState<number | null>(null);
-  if (user && key !== user.id) { setKey(user.id); setDept(user.departmentId?.toString() ?? ""); setLoc(user.locationId?.toString() ?? ""); }
+  const isTech = user?.effectiveRole === "ITStaff" || user?.effectiveRole === "Administrator";
+  const team = useAsync(() => (user && isTech ? api().team() : Promise.resolve(null)), [user?.id, isTech]);
+  const [skillsLoadedFor, setSkillsLoadedFor] = useState<number | null>(null);
+  if (user && key !== user.id) {
+    setKey(user.id); setDept(user.departmentId?.toString() ?? ""); setLoc(user.locationId?.toString() ?? "");
+    setManager(user.manager ? { id: user.manager.id, name: user.manager.name } : null); setSkills([]); setSkillsLoadedFor(null);
+  }
+  if (user && team.data && skillsLoadedFor !== user.id) { setSkillsLoadedFor(user.id); setSkills(team.data.find((t) => t.id === user.id)?.skillCategoryIds ?? []); }
   const [busy, setBusy] = useState(false);
   if (!user) return <Dialog open={false} onClose={onClose} title=""><span /></Dialog>;
   return (
@@ -205,6 +221,8 @@ function EditUserDialog({ user, lookups, onClose, onSaved }: { user: AdminUser |
         setBusy(true);
         try {
           await api().adminUpdateUser(user.id, { departmentId: dept ? Number(dept) : undefined, locationId: loc ? Number(loc) : undefined });
+          if ((manager?.id ?? null) !== (user.manager?.id ?? null)) await api().adminSetManager(user.id, manager?.id ?? null);
+          if (isTech && skillsLoadedFor === user.id) await api().adminSetSkills(user.id, skills);
           toast.success("Saved."); await onSaved();
         } catch (e) { toast.error(displayMessage(e)); } finally { setBusy(false); }
       }}>Save</Button></>}>
@@ -213,6 +231,7 @@ function EditUserDialog({ user, lookups, onClose, onSaved }: { user: AdminUser |
           <dt>Email</dt><dd>{user.email}</dd>
           <dt>Microsoft 365</dt><dd>{user.linkedToEntra ? "Linked" : "Not signed in yet"}</dd>
           <dt>Created</dt><dd>{formatDateTime(user.createdAt)}</dd>
+          {user.maxLocalRole && user.maxLocalRole !== "Administrator" && <><dt>Highest role set here</dt><dd>{roleLabel(user.maxLocalRole)} <span className="muted xsmall">(limited by Entra ID)</span></dd></>}
         </dl>
         <div className="form-grid">
           <Field label="Department">{(id) => <Select id={id} value={dept} onChange={(e) => setDept(e.target.value)}>
@@ -220,6 +239,23 @@ function EditUserDialog({ user, lookups, onClose, onSaved }: { user: AdminUser |
           <Field label="Location">{(id) => <Select id={id} value={loc} onChange={(e) => setLoc(e.target.value)}>
             <option value="" disabled>—</option>{lookups?.locations.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select>}</Field>
         </div>
+        <div className="stack" style={{ gap: 4 }}>
+          <span className="small" style={{ fontWeight: 600 }}>Manager (approves their requests)</span>
+          <div><PersonPicker label="Manager" value={manager} onChange={setManager} /></div>
+        </div>
+        {isTech && (
+          <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+            <legend className="small" style={{ fontWeight: 600, marginBottom: 6 }}>Category skills (used for assignment suggestions)</legend>
+            {!team.data ? <SkeletonRows rows={2} cols={2} /> : (
+              <div className="tile-grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(190px, 1fr))", gap: 4 }}>
+                {lookups?.categories.map((c) => (
+                  <label key={c.id} className="check small"><input type="checkbox" checked={skills.includes(c.id)}
+                    onChange={(e) => setSkills(e.target.checked ? [...skills, c.id] : skills.filter((x) => x !== c.id))} />{c.name}</label>
+                ))}
+              </div>
+            )}
+          </fieldset>
+        )}
       </div>
     </Dialog>
   );
@@ -327,12 +363,12 @@ function SlaAdmin() {
   const [editing, setEditing] = useState<SlaPolicy | null>(null);
   return (
     <div className="stack-lg">
-      <Banner kind="warn">These targets are starting values, not agreed company policy. Confirm them with IT management before go-live; changes apply to new tickets and priority changes.</Banner>
+      <DemoDefaults what="SLA targets" />
       <Panel flush title="SLA policies">
         {sla.initialLoading ? <SkeletonRows rows={4} cols={6} /> : sla.error ? <ErrorState error={sla.error} onRetry={sla.reload} /> : (
           <div className="table-wrap">
             <table className="table">
-              <thead><tr><th>Priority</th><th>First response</th><th>Resolution</th><th className="hide-sm">Warn at</th><th className="hide-sm">Escalate if unassigned</th><th className="hide-sm">Immediate alert</th><th><span className="sr-only">Actions</span></th></tr></thead>
+              <thead><tr><th>Priority</th><th>First response</th><th>Resolution</th><th className="hide-sm">Warn at</th><th className="hide-sm">Escalate if unassigned</th><th className="hide-sm">Clock</th><th className="hide-sm">Immediate alert</th><th><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>
                 {sla.data!.map((p) => (
                   <tr key={p.priority} data-testid={`sla-${p.priority}`}>
@@ -341,6 +377,8 @@ function SlaAdmin() {
                     <td>{formatMinutes(p.resolutionMinutes)}</td>
                     <td className="hide-sm">{p.warningAtPercent}%</td>
                     <td className="hide-sm">{p.escalateIfUnassignedMinutes ? formatMinutes(p.escalateIfUnassignedMinutes) : "—"}{p.escalationContact && <div className="muted xsmall">{p.escalationContact}</div>}</td>
+                    <td className="hide-sm small">{p.calendarMode === "BusinessHours" ? "Business hours" : "24/7"}
+                      <div className="muted xsmall">{[p.pauseWhileWaitingOnRequester && "Pauses when waiting on requester", p.pauseWhilePendingApproval && "Pauses during approval"].filter(Boolean).join("; ") || "Never pauses"}</div></td>
                     <td className="hide-sm">{p.notifyImmediately ? "Yes" : "No"}</td>
                     <td><Button size="sm" variant="ghost" icon={<Pencil />} onClick={() => setEditing(p)}>Edit</Button></td>
                   </tr>
@@ -417,6 +455,11 @@ function SlaDialog({ policy, onClose, onSaved }: { policy: SlaPolicy | null; onC
           </div>
           <Field label="Escalation contact" optional hint="A role or shared mailbox, e.g. IT Manager. Notifications stay off until Microsoft 365 is approved.">
             {(id, d) => <Input id={id} aria-describedby={d} maxLength={200} value={f.escalationContact ?? ""} onChange={(e) => setF({ ...f, escalationContact: e.target.value || null })} />}</Field>
+          <Field label="SLA clock" hint="24/7 keeps counting overnight and at weekends, which suits production-stopping incidents.">
+            {(id, d) => <Select id={id} aria-describedby={d} value={f.calendarMode ?? "Continuous"} onChange={(e) => setF({ ...f, calendarMode: e.target.value as CalendarMode })}>
+              <option value="Continuous">24/7 (continuous)</option><option value="BusinessHours">Business hours only (site schedule)</option></Select>}</Field>
+          <label className="check"><input type="checkbox" checked={!!f.pauseWhileWaitingOnRequester} onChange={(e) => setF({ ...f, pauseWhileWaitingOnRequester: e.target.checked })} />Pause the clock while waiting on the requester</label>
+          <label className="check"><input type="checkbox" checked={!!f.pauseWhilePendingApproval} onChange={(e) => setF({ ...f, pauseWhilePendingApproval: e.target.checked })} />Pause the clock while a request waits for approval</label>
           <label className="check"><input type="checkbox" checked={f.notifyImmediately} onChange={(e) => setF({ ...f, notifyImmediately: e.target.checked })} />Send a critical-incident alert as soon as a ticket gets this priority</label>
         </div>
       )}

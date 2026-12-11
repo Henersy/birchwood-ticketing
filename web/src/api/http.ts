@@ -1,5 +1,9 @@
 import { ApiError, ApiErrors, toQueryString, type HelpDeskApi } from "./api";
 import type {
+  AppSettingsV, AssignmentSuggestion, Availability, BulkUpdate, CatalogItem, CatalogRequest, DuplicateCandidate, DuplicateCheck,
+  EscalationRule, EscalationRuleInput, IncidentDetail, IncidentInput, IncidentPatch, IncidentSummary, MergeRequest, MyApproval,
+  NotificationPage, OnBehalf, PersonSearch, RecentTicket, ReplyTemplate, ReplyTemplateInput, RequestTypeAdmin, RequestTypeInput, Schedule,
+  ScheduleInput, SlaEvent, Technician, TicketPriority, TicketTemplate, TicketTemplateInput,
   AdminSettings, AdminUser, AttachmentInfo, AuditEntry, ClientConfig, CreateTicket, Dashboard, DevAccount, ImpactRule, Lookups, Me, PagedResult, PersonRef, ReferenceItem, ReferenceItemInput, ReferenceKind, RoleInfo, SavedView, SlaPolicy, TicketDetail, TicketQuery, TicketSummary, UpdateTicket,
 } from "./types";
 
@@ -37,7 +41,12 @@ export async function fetchDevAccounts(): Promise<DevAccount[]> {
 }
 
 export class HttpApi implements HelpDeskApi {
-  constructor(private readonly authorize: Authorizer, private readonly onUnauthorized: () => void) {}
+  constructor(
+    private readonly authorize: Authorizer,
+    private readonly onUnauthorized: () => void,
+    /** Supplies the credential for the real-time hub (browsers can't send headers on WebSockets). */
+    private readonly hubCredential: () => Promise<string | null> = async () => null,
+  ) {}
 
   private async request<T>(method: string, path: string, body?: unknown, raw = false): Promise<T> {
     const headers = new Headers({ Accept: "application/json" });
@@ -67,7 +76,7 @@ export class HttpApi implements HelpDeskApi {
   lookups = () => this.get<Lookups>("/api/lookups");
   technicians = () => this.get<PersonRef[]>("/api/lookups/technicians");
 
-  listTickets = (q: TicketQuery) => this.get<PagedResult<TicketSummary>>("/api/tickets" + toQueryString({ ...q }));
+  listTickets = (q: TicketQuery) => this.get<PagedResult<TicketSummary>>("/api/tickets" + toQueryString(q));
   getTicket = (n: number) => this.get<TicketDetail>(`/api/tickets/${n}`);
   createTicket = (t: CreateTicket) => this.post<TicketDetail>("/api/tickets", t);
   updateTicket = (n: number, u: UpdateTicket) => this.request<TicketDetail>("PATCH", `/api/tickets/${n}`, u);
@@ -89,7 +98,7 @@ export class HttpApi implements HelpDeskApi {
   dashboard = () => this.get<Dashboard>("/api/dashboard");
 
   savedViews = () => this.get<SavedView[]>("/api/saved-views");
-  saveView = (name: string, query: string) => this.post<SavedView>("/api/saved-views", { name, query });
+  saveView = (name: string, query: string, isShared = false) => this.post<SavedView>("/api/saved-views", { name, query, isShared });
   deleteView = (id: number) => this.request<void>("DELETE", `/api/saved-views/${id}`);
 
   adminUsers = (q: { q?: string; role?: string; active?: boolean; page?: number; pageSize?: number }) =>
@@ -105,6 +114,73 @@ export class HttpApi implements HelpDeskApi {
   adminImpactRules = () => this.get<ImpactRule[]>("/api/admin/impact-rules");
   adminSaveImpactRule = (r: ImpactRule) =>
     this.put<ImpactRule>(`/api/admin/impact-rules/${r.impact}`, { label: r.label, priority: r.priority, sortOrder: r.sortOrder });
-  adminAudit = (q: object) => this.get<PagedResult<AuditEntry>>("/api/admin/audit" + toQueryString(q as Record<string, string>));
+  adminAudit = (q: object) => this.get<PagedResult<AuditEntry>>("/api/admin/audit" + toQueryString(q));
   adminSettings = () => this.get<AdminSettings>("/api/admin/settings");
+
+  // ---------- Phase 3 ----------
+  private del = <T,>(p: string) => this.request<T>("DELETE", p);
+  hubToken = () => this.hubCredential();
+  team = () => this.get<Technician[]>("/api/technicians");
+  people = (q: string) => this.get<PersonSearch[]>("/api/people" + toQueryString({ q }));
+  setAvailability = (availability: Availability) => this.put<void>("/api/me/availability", { availability });
+  recent = () => this.get<RecentTicket[]>("/api/me/recent");
+  notifications = () => this.get<NotificationPage>("/api/notifications");
+  markNotificationRead = (id: number) => this.post<void>(`/api/notifications/${id}/read`);
+  markAllNotificationsRead = () => this.post<void>("/api/notifications/read-all");
+
+  duplicates = (c: DuplicateCheck) => this.post<DuplicateCandidate[]>("/api/tickets/duplicates", c);
+  bulkUpdate = async (u: BulkUpdate) => (await this.post<{ updated: number }>("/api/tickets/bulk-update", u)).updated;
+  exportTickets = (q: TicketQuery) => this.request<Blob>("GET", "/api/tickets/export" + toQueryString({ ...q, page: undefined, pageSize: undefined }), undefined, true);
+  createOnBehalf = (r: OnBehalf) => this.post<TicketDetail>("/api/tickets/on-behalf", r);
+  suggestions = (n: number) => this.get<AssignmentSuggestion[]>(`/api/tickets/${n}/suggestions`);
+  link = (n: number, relatedNumber: number) => this.post<TicketDetail>(`/api/tickets/${n}/links`, { relatedNumber });
+  unlink = (n: number, related: number) => this.del<TicketDetail>(`/api/tickets/${n}/links/${related}`);
+  setParent = (n: number, parentNumber: number | null) => this.put<TicketDetail>(`/api/tickets/${n}/parent`, { parentNumber });
+  merge = (n: number, r: MergeRequest) => this.post<TicketDetail>(`/api/tickets/${n}/merge`, r);
+  watch = (n: number, userId: number, on: boolean) =>
+    on ? this.put<TicketDetail>(`/api/tickets/${n}/watchers/${userId}`, {}) : this.del<TicketDetail>(`/api/tickets/${n}/watchers/${userId}`);
+  setTags = (n: number, tags: string[]) => this.put<TicketDetail>(`/api/tickets/${n}/tags`, { tags });
+  favorite = (n: number, on: boolean) => (on ? this.put<void>(`/api/tickets/${n}/favorite`, {}) : this.del<void>(`/api/tickets/${n}/favorite`));
+  escalate = (n: number, reason: string, priority?: TicketPriority | null) => this.post<TicketDetail>(`/api/tickets/${n}/escalate`, { reason, priority: priority ?? null });
+  allTags = () => this.get<string[]>("/api/tags");
+  slaEvents = (q: { kind?: string; ticket?: number; page?: number }) => this.get<PagedResult<SlaEvent>>("/api/sla-events" + toQueryString(q));
+
+  incidents = (q: { status?: string; major?: boolean; q?: string; page?: number; pageSize?: number }) =>
+    this.get<PagedResult<IncidentSummary>>("/api/incidents" + toQueryString(q));
+  incident = (n: number) => this.get<IncidentDetail>(`/api/incidents/${n}`);
+  createIncident = (i: IncidentInput) => this.post<IncidentDetail>("/api/incidents", i);
+  updateIncident = (n: number, p: IncidentPatch) => this.request<IncidentDetail>("PATCH", `/api/incidents/${n}`, p);
+  incidentNote = (n: number, body: string, isPublic: boolean) => this.post<IncidentDetail>(`/api/incidents/${n}/updates`, { body, isPublic });
+  incidentTickets = (n: number, ticketNumbers: number[], add: boolean) =>
+    this.post<IncidentDetail>(`/api/incidents/${n}/tickets${add ? "" : "/remove"}`, { ticketNumbers });
+
+  catalog = () => this.get<CatalogItem[]>("/api/catalog");
+  submitRequest = (r: CatalogRequest) => this.post<TicketDetail>("/api/catalog/requests", r);
+  approvals = (pending: boolean) => this.get<MyApproval[]>("/api/approvals" + toQueryString({ pending }));
+  decide = (id: number, approve: boolean, comment?: string) => this.post<MyApproval>(`/api/approvals/${id}/decision`, { approve, comment: comment || null });
+
+  ticketTemplates = (all = false) => this.get<TicketTemplate[]>("/api/ticket-templates" + toQueryString({ all: all || undefined }));
+  replyTemplates = () => this.get<ReplyTemplate[]>("/api/reply-templates");
+  saveReplyTemplate = (id: number | null, t: ReplyTemplateInput) =>
+    id === null ? this.post<ReplyTemplate>("/api/reply-templates", t) : this.put<ReplyTemplate>(`/api/reply-templates/${id}`, t);
+  deleteReplyTemplate = (id: number) => this.del<void>(`/api/reply-templates/${id}`);
+  replyTemplateUsed = (id: number) => this.post<void>(`/api/reply-templates/${id}/used`);
+
+  adminSaveTicketTemplate = (id: number | null, t: TicketTemplateInput) =>
+    id === null ? this.post<TicketTemplate>("/api/admin/ticket-templates", t) : this.put<TicketTemplate>(`/api/admin/ticket-templates/${id}`, t);
+  adminRequestTypes = () => this.get<RequestTypeAdmin[]>("/api/admin/request-types");
+  adminSaveRequestType = (id: number, t: RequestTypeInput) => this.put<RequestTypeAdmin>(`/api/admin/request-types/${id}`, t);
+  adminAppSettings = () => this.get<AppSettingsV>("/api/admin/app-settings");
+  adminSaveAppSettings = (s: Partial<AppSettingsV>) => this.put<AppSettingsV>("/api/admin/app-settings", s);
+  adminSetSkills = (userId: number, categoryIds: number[]) => this.put<void>(`/api/admin/users/${userId}/skills`, { categoryIds });
+  adminSetManager = async (userId: number, managerId: number | null) => { await this.put<AdminUser>(`/api/admin/users/${userId}`, { managerId: managerId ?? 0 }); };
+  adminSchedules = () => this.get<Schedule[]>("/api/admin/schedules");
+  adminSaveSchedule = (id: number | null, s: ScheduleInput) =>
+    id === null ? this.post<Schedule>("/api/admin/schedules", s) : this.put<Schedule>(`/api/admin/schedules/${id}`, s);
+  adminAddHoliday = async (scheduleId: number, date: string, name: string) => { await this.post(`/api/admin/schedules/${scheduleId}/holidays`, { date, name }); };
+  adminDeleteHoliday = (id: number) => this.del<void>(`/api/admin/holidays/${id}`);
+  adminSetLocationSchedule = (locationId: number, scheduleId: number | null) => this.put<void>(`/api/admin/locations/${locationId}/schedule`, { scheduleId });
+  adminEscalationRules = () => this.get<EscalationRule[]>("/api/admin/escalation-rules");
+  adminSaveEscalationRule = (id: number | null, r: EscalationRuleInput) =>
+    id === null ? this.post<EscalationRule>("/api/admin/escalation-rules", r) : this.put<EscalationRule>(`/api/admin/escalation-rules/${id}`, r);
 }

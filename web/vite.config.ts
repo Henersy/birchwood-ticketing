@@ -19,7 +19,10 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5173,
       strictPort: true,
-      proxy: { "/api": { target: process.env.API_URL ?? "http://localhost:5114", changeOrigin: false } },
+      proxy: {
+        "/api": { target: process.env.API_URL ?? "http://localhost:5114", changeOrigin: false },
+        "/hubs": { target: process.env.API_URL ?? "http://localhost:5114", changeOrigin: false, ws: true },
+      },
     },
   };
 });

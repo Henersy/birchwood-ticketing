@@ -253,6 +253,20 @@ public static class Phase3Endpoints
             return n == 0 ? throw AppProblemException.NotFound("Reply template") : Results.NoContent();
         }).RequireRateLimiting(RateLimitPolicies.Writes).ExcludeFromDescription();
 
+        // People search for IT (logging a ticket on someone's behalf). Active people only, at most 20, name/email/site only.
+        app.MapGet("/api/people", async (HelpDeskDbContext db, string? q, CancellationToken ct) =>
+            {
+                var text = (q ?? "").Trim();
+                if (text.Length < 2) return [];
+                if (text.Length > 100) throw AppProblemException.BadRequest("Search text is too long.");
+                return await db.Users.AsNoTracking().Where(u => u.IsActive && (u.DisplayName.Contains(text) || u.Email.Contains(text)))
+                    .OrderBy(u => u.DisplayName).Take(20)
+                    .Select(u => new PersonSearchDto(u.Id, u.DisplayName, u.Email, u.Department!.Name, u.Location!.Name, u.LocationId, u.DepartmentId))
+                    .ToListAsync(ct);
+            })
+            .RequireAuthorization(Policies.ITStaff).WithTags("Account")
+            .WithSummary("IT: find an active employee by name or email (for logging a ticket on their behalf).");
+
         // Availability, technicians and skills.
         app.MapPut("/api/me/availability", async (AvailabilityRequest r, HelpDeskDbContext db, ClaimsPrincipal user, TimeProvider clock, CancellationToken ct) =>
             {

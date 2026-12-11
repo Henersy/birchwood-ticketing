@@ -101,8 +101,9 @@ export function RelTime({ iso, now }: { iso: string | null | undefined; now?: nu
 }
 
 /** SLA countdown: time left (or overdue) against the resolution target, with a progress bar. */
-export function SlaTimer({ due, start, stopped, now, bar }: { due: string | null; start: string; stopped?: boolean; now: number; bar?: boolean }) {
+export function SlaTimer({ due, start, stopped, now, bar, paused }: { due: string | null; start: string; stopped?: boolean; now: number; bar?: boolean; paused?: boolean }) {
   if (!due) return <span className="muted small">No target</span>;
+  if (paused && !stopped) return <span className="sla sla-paused" title={`Target ${formatDateTime(due)}; the clock is paused`}><Clock aria-hidden />Paused</span>;
   const dueMs = new Date(due).getTime();
   const total = Math.max(1, dueMs - new Date(start).getTime());
   const left = dueMs - now;

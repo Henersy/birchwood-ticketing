@@ -1,6 +1,8 @@
 import { CheckCircle2, ChevronLeft, RotateCcw, UserRound } from "lucide-react";
-import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { useEffect, useState } from "react";
+import { ApprovalsPanel, IncidentStrip, RequestPanel } from "../desk/WorkspacePanels";
+import { useLive, useWatchTicket } from "../lib/realtime";
+import { Link, useNavigate, useParams } from "react-router";
 import { api, ApiError, displayMessage } from "../api/api";
 import type { TicketDetail } from "../api/types";
 import { Dialog, useToast } from "../components/feedback";
@@ -20,8 +22,13 @@ const STATUS_HELP: Record<TicketDetail["status"], string> = {
 export function TicketView() {
   const number = Number(useParams().number);
   const toast = useToast();
+  const navigate = useNavigate();
   const now = useNow();
-  const ticket = useAsync(() => api().getTicket(number), [number], 30_000);
+  const [pollMs, setPollMs] = useState(30_000);
+  const ticket = useAsync(() => api().getTicket(number), [number], pollMs);
+  const live = useLive(["myTicketChanged", "ticketChanged"], () => ticket.reload(), { number, pollMs: 30_000 });
+  useEffect(() => setPollMs(live), [live]);
+  useWatchTicket(number);
   const t = ticket.data;
   useDocumentTitle(t ? `${t.displayNumber} ${t.subject}` : "Ticket");
   const [reopenOpen, setReopenOpen] = useState(false);
@@ -77,7 +84,12 @@ export function TicketView() {
 
       <div className="detail-grid">
         <div className="stack-lg">
-          <Banner kind={t.status === "WaitingOnRequester" ? "warn" : "info"} title={`${t.statusLabel}.`}>{t.status === "Open" && t.assignee ? `${t.assignee.name} from IT has your ticket and will be in touch.` : STATUS_HELP[t.status]}</Banner>
+          {t.extras.request?.approvalState === "Pending"
+            ? <Banner kind="info" title="Waiting for approval.">{t.extras.request.approvals.find((a) => a.decision === "Pending")?.approver.name ?? "An approver"} needs to approve this request before IT starts. You'll be notified.</Banner>
+            : t.extras.request?.approvalState === "Rejected"
+            ? <Banner kind="warn" title="Not approved.">This request wasn't approved, so it was closed. The approver's comment is below. Talk to your manager if you have questions.</Banner>
+            : <Banner kind={t.status === "WaitingOnRequester" ? "warn" : "info"} title={`${t.statusLabel}.`}>{t.status === "Open" && t.assignee ? `${t.assignee.name} from IT has your ticket and will be in touch.` : STATUS_HELP[t.status]}</Banner>}
+          {t.extras.incident && <IncidentStrip i={t.extras.incident} staff={false} />}
 
           {(t.status === "Resolved" || t.status === "Closed") && (
             <Panel title={<h2 className="row"><CheckCircle2 size={17} style={{ color: "var(--success)" }} aria-hidden />Resolution</h2>}
@@ -87,7 +99,7 @@ export function TicketView() {
             </Panel>
           )}
 
-          <Panel title="Your description" id="desc"><p className="description pre-wrap">{t.description}</p></Panel>
+          {t.extras.request ? <RequestPanel r={t.extras.request} /> : <Panel title="Your description" id="desc"><p className="description pre-wrap">{t.description}</p></Panel>}
 
           <Panel title="Conversation" id="conv">
             <div className="stack-lg">
@@ -110,6 +122,7 @@ export function TicketView() {
               {t.computerNameOrAssetTag && <><dt>Computer</dt><dd className="mono">{t.computerNameOrAssetTag}</dd></>}
             </dl>
           </Panel>
+          {t.extras.request && <ApprovalsPanel r={t.extras.request} now={now} onDecide={() => navigate("/approvals")} />}
           <Panel title="Attachments" id="files">
             <div className="stack">
               <AttachmentList files={t.attachments} />

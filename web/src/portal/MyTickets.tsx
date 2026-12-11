@@ -63,7 +63,7 @@ export function MyTickets() {
                         <td className="col-num"><span className="ticket-id">{t.displayNumber}</span></td>
                         <td><Link className="ticket-link" to={`/tickets/${t.number}`} onClick={(e) => e.stopPropagation()}>{t.subject}</Link>
                           {t.priority === "P1Critical" && <> <PriorityBadge priority={t.priority} compact /></>}</td>
-                        <td><StatusBadge status={t.status} label={t.statusLabel} /></td>
+                        <td><StatusBadge status={t.status} label={t.statusLabel} />{t.approvalState === "Pending" && <> <span className="badge badge-neutral">Awaiting approval</span></>}</td>
                         <td>{t.assignee?.name ?? <span className="muted">Not yet assigned</span>}</td>
                         <td className="nowrap"><RelTime iso={t.createdAt} now={now} /></td>
                         <td className="nowrap"><RelTime iso={t.updatedAt} now={now} /></td>

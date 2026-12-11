@@ -1,4 +1,5 @@
-import { ArrowRight, Clock, Mail, Phone, Plus, TicketCheck } from "lucide-react";
+import { ArrowRight, CheckSquare, ClipboardList, Clock, Mail, Phone, Plus, TicketCheck } from "lucide-react";
+import { catalogIcon } from "./Catalog";
 import { Link } from "react-router";
 import { api } from "../api/api";
 import { useSession } from "../auth/session";
@@ -18,6 +19,8 @@ export function PortalHome() {
   const open = useAsync(() => api().listTickets({ view: "open", pageSize: 1 }), [], 60_000);
   const recent = useAsync(() => api().listTickets({ view: "all", sort: "created", pageSize: 5 }), [], 60_000);
   const firstName = me?.displayName.split(" ")[0] ?? "";
+  const catalog = useAsync(() => api().catalog(), []);
+  const approvals = useAsync(() => (me?.hasApprovals ? api().approvals(true) : Promise.resolve([])), [me?.hasApprovals], 60_000);
 
   return (
     <div className="page stack-lg" style={{ maxWidth: 1180 }}>
@@ -26,8 +29,18 @@ export function PortalHome() {
           <h1>{greeting(new Date(now))}, {firstName}</h1>
           <p>Something not working? Tell IT and we'll take it from there.</p>
         </div>
-        <Link to="/submit" className="btn btn-primary btn-lg"><Plus aria-hidden />Submit a ticket</Link>
+        <div className="row-wrap">
+          <Link to="/request" className="btn btn-lg"><ClipboardList aria-hidden />Request something</Link>
+          <Link to="/submit" className="btn btn-primary btn-lg"><Plus aria-hidden />Submit a ticket</Link>
+        </div>
       </section>
+      {(approvals.data?.length ?? 0) > 0 && (
+        <Link to="/approvals" className="panel row" style={{ padding: "12px 16px", color: "var(--text)" }} data-testid="approvals-callout">
+          <CheckSquare size={18} style={{ color: "var(--brand)" }} aria-hidden />
+          <span className="grow"><strong>{approvals.data!.length} request{approvals.data!.length > 1 ? "s" : ""} waiting for your approval</strong></span>
+          <ArrowRight size={16} aria-hidden />
+        </Link>
+      )}
 
       <div className="two-col">
         <div className="stack-lg">
@@ -41,6 +54,17 @@ export function PortalHome() {
               ))}
             </div>
           </Panel>
+
+          {catalog.data && catalog.data.length > 0 && (
+            <Panel title="Common requests" id="requests" actions={<Link to="/request" className="btn btn-ghost btn-sm">All requests<ArrowRight aria-hidden /></Link>}>
+              <div className="tile-grid">
+                {catalog.data.slice(0, 6).map((c) => {
+                  const Icon = catalogIcon(c.icon);
+                  return <Link key={c.id} to={`/request/${c.key}`} className="tile"><span className="tile-icon"><Icon aria-hidden /></span><span>{c.name}</span></Link>;
+                })}
+              </div>
+            </Panel>
+          )}
 
           <Panel title="Recently submitted" id="recent" flush
             actions={<Link to="/tickets" className="btn btn-ghost btn-sm">All my tickets<ArrowRight aria-hidden /></Link>}>

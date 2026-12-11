@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { IS_DEMO, useSession } from "../auth/session";
 import { getTheme, setTheme, type Theme } from "../lib/prefs";
+import { NotificationBell } from "./NotificationBell";
 import { Avatar } from "./ui";
 
 export interface NavItem { to: string; label: string; icon: ReactNode; end?: boolean; count?: number; alert?: boolean; soon?: boolean }
@@ -54,6 +55,7 @@ export function AppShell({ nav, appName, home, topbar }: { nav: NavGroup[]; appN
           <div className="topbar-right">
             {IS_DEMO && <span className="env-badge demo" title="Fictional data stored only in this browser">Demo</span>}
             {!IS_DEMO && mode === "Development" && <span className="env-badge" title="Development sign-in: fictional accounts">Dev</span>}
+            <NotificationBell />
             <ThemeButton />
             <UserMenu />
           </div>

@@ -1,12 +1,13 @@
 import { AlertTriangle, Send } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
+import { Copy } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { api, ApiError, displayMessage } from "../api/api";
 import type { BusinessImpact } from "../api/types";
 import { useSession } from "../auth/session";
 import { useToast } from "../components/feedback";
 import { Banner, Button, Field, Input, PageHeader, Panel, Select, TextArea } from "../components/ui";
-import { useDocumentTitle } from "../lib/hooks";
+import { useAsync, useDebounced, useDocumentTitle } from "../lib/hooks";
 import { FilePicker, uploadAll } from "../tickets/parts";
 import { issueByKey } from "./common";
 
@@ -39,6 +40,13 @@ export function SubmitTicket() {
   const showLine = !!category?.isProductionRelated || urgent || /production|sanitation|shipping|warehouse/i.test(
     lookups?.departments.find((d) => d.id === departmentId)?.name ?? "");
   const hint = useMemo(() => issue?.hint, [issue]);
+  // Possible duplicates: only the employee's own open tickets and known incidents (titles only). Suggestions; nothing is merged.
+  const dupText = useDebounced(`${subject}\u0000${description}\u0000${asset}`, 700);
+  const dups = useAsync(async () => {
+    const [s, d, a] = dupText.split("\u0000");
+    if ((s ?? "").trim().length < 6) return [];
+    return api().duplicates({ subject: s, description: d, categoryId: categoryId || undefined, locationId: locationId || undefined, computerNameOrAssetTag: a || undefined });
+  }, [dupText]);
 
   const validate = (): Errors => {
     const e: Errors = {};
@@ -108,6 +116,21 @@ export function SubmitTicket() {
             </Field>
           </div>
         </Panel>
+
+        {dups.data && dups.data.length > 0 && (
+          <div className="dup-box" role="status" aria-live="polite" data-testid="duplicates">
+            <strong className="row"><Copy size={16} aria-hidden />This might already be reported</strong>
+            <ul>
+              {dups.data.map((d) => (
+                <li key={`${d.kind}-${d.number}`} className="small">
+                  {d.kind === "Ticket" ? <><Link to={`/tickets/${d.number}`}>{d.displayNumber}</Link> {d.title} <span className="muted">({d.statusLabel}, your ticket)</span></>
+                    : <><strong>{d.title}</strong> <span className="muted">(IT is already working on this)</span></>}
+                </li>
+              ))}
+            </ul>
+            <p className="xsmall muted" style={{ marginTop: 6 }}>If it's the same problem, you can reply on your existing ticket instead. Otherwise, carry on.</p>
+          </div>
+        )}
 
         <Panel title="How much is this affecting work?" id="impact">
           <fieldset style={{ border: 0, margin: 0, padding: 0 }} aria-invalid={!!errors.businessImpact || undefined}>

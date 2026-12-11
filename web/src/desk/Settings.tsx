@@ -6,6 +6,19 @@ import { Banner, ErrorState, PageHeader, Panel, SkeletonRows } from "../componen
 import { formatBytes } from "../lib/format";
 import { useAsync, useDocumentTitle } from "../lib/hooks";
 import { getTheme, setTheme, type Theme } from "../lib/prefs";
+import type { ReplyTemplate } from "../api/types";
+import { ReplyTemplateDialog, ReplyTemplatesPanel } from "./admin/ServiceDeskAdmin";
+
+function MyReplies() {
+  const replies = useAsync(() => api().replyTemplates(), []);
+  const [editing, setEditing] = useState<ReplyTemplate | "new" | null>(null);
+  return (
+    <>
+      <ReplyTemplatesPanel replies={replies} onEdit={setEditing} />
+      <ReplyTemplateDialog t={editing} canShare onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); await replies.reload(); }} />
+    </>
+  );
+}
 
 /** Personal preferences for everyone in the IT Desk; administrators also see the server's current configuration (read-only). */
 export function Settings() {
@@ -32,6 +45,7 @@ export function Settings() {
           </fieldset>
           <p className="muted small" style={{ marginTop: 10 }}>Saved in this browser only.</p>
         </Panel>
+        <MyReplies />
         {isAdmin && !IS_DEMO && <ServerSettings />}
       </div>
     </div>

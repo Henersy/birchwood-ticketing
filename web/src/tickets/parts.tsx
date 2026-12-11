@@ -1,7 +1,7 @@
 import { Download, FileText, Globe, Lock, MessageSquare, Paperclip, ShieldCheck, Upload } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, displayMessage } from "../api/api";
-import type { Activity, AttachmentInfo, Comment } from "../api/types";
+import type { Activity, AttachmentInfo, Comment, ReplyTemplate } from "../api/types";
 import { useToast } from "../components/feedback";
 import { Avatar, Button, EmptyState, InternalBadge, RelTime, TextArea } from "../components/ui";
 import { formatBytes, formatDateTime } from "../lib/format";
@@ -142,12 +142,34 @@ export function FilePicker({ files, onChange, label = "Add screenshots or files"
  * Reply box. For IT it has two clearly different modes: a public reply (the employee sees it and is notified)
  * and an internal note (amber, locked icon, IT only). The mode is shown on the send button as well.
  */
-export function Composer({ staff, disabled, onSend, requesterName }: {
+export function Composer({ staff, disabled, onSend, requesterName, templates, onTemplateUsed }: {
   staff: boolean; disabled?: boolean; requesterName: string;
   onSend: (body: string, internal: boolean, files: File[]) => Promise<boolean>;
+  /** IT only: saved replies to insert. */
+  templates?: ReplyTemplate[];
+  onTemplateUsed?: (id: number) => void;
 }) {
   const [mode, setMode] = useState<"public" | "internal">("public");
   const [body, setBody] = useState("");
+  const box = useRef<HTMLTextAreaElement>(null);
+  // Keyboard shortcuts (r = reply, n = internal note) ask the composer to focus itself in a mode.
+  useEffect(() => {
+    const on = (e: Event) => {
+      const want = (e as CustomEvent<"public" | "internal">).detail;
+      if (staff) setMode(want);
+      window.setTimeout(() => box.current?.focus(), 0);
+    };
+    window.addEventListener("bw:compose", on);
+    return () => window.removeEventListener("bw:compose", on);
+  }, [staff]);
+  const insertTemplate = (id: string) => {
+    const t = templates?.find((x) => String(x.id) === id);
+    if (!t) return;
+    setBody((b) => (b.trim() ? `${b.trimEnd()}\n\n${t.body}` : t.body).replace(/\{requester\}/g, requesterName.split(" ")[0] ?? requesterName));
+    if (t.isInternal) setMode("internal");
+    onTemplateUsed?.(t.id);
+    window.setTimeout(() => box.current?.focus(), 0);
+  };
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const internal = staff && mode === "internal";
@@ -176,11 +198,20 @@ export function Composer({ staff, disabled, onSend, requesterName }: {
             : <><Globe aria-hidden />{requesterName} will see this reply and be notified.</>}
         </div>
       )}
-      <TextArea value={body} onChange={(e) => setBody(e.target.value)} disabled={disabled || busy} maxLength={8000}
+      <TextArea ref={box} value={body} onChange={(e) => setBody(e.target.value)} disabled={disabled || busy} maxLength={8000}
         aria-label={internal ? "Internal note" : staff ? "Public reply" : "Your reply"}
         placeholder={internal ? "Add a note for the IT team…" : staff ? `Reply to ${requesterName}…` : "Add more detail or answer IT's question…"} />
       <div className="composer-actions">
-        <AttachInline files={files} onChange={setFiles} disabled={disabled || busy} />
+        <div className="row-wrap">
+          <AttachInline files={files} onChange={setFiles} disabled={disabled || busy} />
+          {staff && templates && templates.length > 0 && (
+            <select className="select select-sm" aria-label="Insert a saved reply" value="" disabled={disabled || busy} onChange={(e) => insertTemplate(e.target.value)} style={{ width: "auto" }}>
+              <option value="">Saved replies…</option>
+              {templates.filter((t) => !t.isInternal).length > 0 && <optgroup label="Replies">{templates.filter((t) => !t.isInternal).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</optgroup>}
+              {templates.some((t) => t.isInternal) && <optgroup label="Internal notes">{templates.filter((t) => t.isInternal).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</optgroup>}
+            </select>
+          )}
+        </div>
         <Button variant={internal ? "internal" : "primary"} icon={internal ? <Lock /> : <MessageSquare />} busy={busy}
           disabled={disabled || !body.trim()} onClick={() => void send()}>
           {internal ? "Add internal note" : staff ? "Send public reply" : "Send reply"}

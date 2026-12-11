@@ -1,12 +1,18 @@
-import { CheckCircle2, ChevronLeft, Factory, Monitor, RefreshCw, RotateCcw, Save, UserCheck, UserRound } from "lucide-react";
+import { ArrowUpCircle, CheckCircle2, ChevronLeft, Eye, EyeOff, Factory, GitMerge, Monitor, Network, RefreshCw, RotateCcw, Save, Star, UserCheck, UserRound } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useLive, useWatchTicket } from "../lib/realtime";
+import { useShortcuts } from "../lib/shortcuts";
+import { DeclareIncident } from "./Incidents";
+import {
+  ApprovalsPanel, DuplicatesPanel, EscalateDialog, IncidentStrip, LinkIncidentDialog, MergeDialog, RelationsPanel, RequestPanel, SlaPanel, Suggestions, TagsPanel, WatchersPanel,
+} from "./WorkspacePanels";
 import { Link, useParams } from "react-router";
 import { api, ApiError, displayMessage } from "../api/api";
 import type { TicketDetail, TicketPriority, TicketStatus, UpdateTicket } from "../api/types";
 import { useSession } from "../auth/session";
 import { Dialog, useToast } from "../components/feedback";
 import {
-  Banner, Button, ErrorState, Field, Input, Panel, PriorityBadge, RelTime, Select, Skeleton, SlaTimer, StatusBadge, TextArea,
+  Banner, Button, ErrorState, Field, Input, Panel, PriorityBadge, RelTime, Select, Skeleton, StatusBadge, TextArea,
 } from "../components/ui";
 import { formatDateTime } from "../lib/format";
 import { useAsync, useDocumentTitle, useNow } from "../lib/hooks";
@@ -34,8 +40,17 @@ export function TicketWorkspace() {
   const toast = useToast();
   const now = useNow(15_000);
   const dash = useDashboard();
-  const ticket = useAsync(() => api().getTicket(number), [number], 20_000);
+  const [pollMs, setPollMs] = useState(20_000);
+  const ticket = useAsync(() => api().getTicket(number), [number], pollMs);
+  const live = useLive(["ticketChanged"], () => ticket.reload(), { number, pollMs: 20_000 });
+  useEffect(() => setPollMs(live), [live]);
+  useWatchTicket(number);
   const technicians = useAsync(() => api().technicians(), []);
+  const replyTemplates = useAsync(() => api().replyTemplates(), []);
+  const [mergeOpen, setMergeOpen] = useState<number | true | false>(false);
+  const [escalateOpen, setEscalateOpen] = useState(false);
+  const [linkIncOpen, setLinkIncOpen] = useState(false);
+  const [declareOpen, setDeclareOpen] = useState(false);
 
   // `base` is the version the technician's edits are based on. Background refreshes update it only when nothing is being edited.
   const [base, setBase] = useState<TicketDetail | null>(null);
@@ -47,6 +62,10 @@ export function TicketWorkspace() {
   const lastNumber = useRef(number);
 
   const dirty = useMemo(() => !!base && !!draft && JSON.stringify(draftOf(base)) !== JSON.stringify(draft), [base, draft]);
+  const shortcutsRef = useRef<Record<string, () => void>>({});
+  useShortcuts({
+    a: () => shortcutsRef.current.a?.(), r: () => shortcutsRef.current.r?.(), n: () => shortcutsRef.current.n?.(), s: () => shortcutsRef.current.s?.(),
+  });
 
   useEffect(() => {
     const t = ticket.data;
@@ -122,7 +141,24 @@ export function TicketWorkspace() {
     } catch (e) { toast.error(displayMessage(e)); return false; }
   };
 
+  const toggleFavorite = async () => {
+    try {
+      await api().favorite(t.number, !t.extras.isFavorite);
+      apply(await api().getTicket(t.number), t.extras.isFavorite ? "Removed from favourites." : "Added to favourites.");
+    } catch (e) { toast.error(displayMessage(e)); }
+  };
+  const toggleWatch = async () => {
+    try { apply(await api().watch(t.number, me!.id, !t.extras.isWatching), t.extras.isWatching ? "You've stopped watching this ticket." : "You're watching this ticket."); }
+    catch (e) { toast.error(displayMessage(e)); }
+  };
+  const merged = !!t.extras.mergedInto || t.extras.isMerged;
   const closed = t.status === "Closed";
+  shortcutsRef.current = {
+    a: () => { if (!closed && t.assignee?.id !== me?.id) void assign(me!.id); },
+    r: () => window.dispatchEvent(new CustomEvent("bw:compose", { detail: "public" })),
+    n: () => window.dispatchEvent(new CustomEvent("bw:compose", { detail: "internal" })),
+    s: () => void toggleFavorite(),
+  };
   const statusOptions = [t.status, ...NEXT[t.status], ...(t.status === "Closed" && isAdmin ? ["Open" as TicketStatus] : [])];
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => (d ? { ...d, [k]: v } : d));
 
@@ -139,9 +175,15 @@ export function TicketWorkspace() {
             {t.isOverdue && <span className="badge badge-danger">Overdue</span>}
           </div>
           <h1 style={{ marginTop: 6 }}>{t.subject}</h1>
-          <p className="muted small">Opened by {t.requester.name} · {formatDateTime(t.createdAt)} · updated <RelTime iso={t.updatedAt} now={now} /></p>
+          <p className="muted small">Opened by {t.requester.name}{t.extras.createdBy && t.extras.createdBy.id !== t.requester.id && <> (logged by {t.extras.createdBy.name})</>} · {formatDateTime(t.createdAt)} · updated <RelTime iso={t.updatedAt} now={now} /></p>
         </div>
         <div className="row-wrap">
+          <Button variant="ghost" className="icon-toggle" icon={<Star />} aria-pressed={t.extras.isFavorite} aria-label={t.extras.isFavorite ? "Remove from favourites" : "Add to favourites"}
+            title="Favourite (s)" onClick={() => void toggleFavorite()} />
+          <Button variant="ghost" icon={t.extras.isWatching ? <EyeOff /> : <Eye />} onClick={() => void toggleWatch()}>{t.extras.isWatching ? "Unwatch" : "Watch"}</Button>
+          {!closed && <Button variant="ghost" icon={<ArrowUpCircle />} onClick={() => setEscalateOpen(true)}>Escalate</Button>}
+          {!closed && <Button variant="ghost" icon={<GitMerge />} onClick={() => setMergeOpen(true)}>Merge</Button>}
+          {!t.extras.incident && !closed && <Button variant="ghost" icon={<Network />} onClick={() => setLinkIncOpen(true)}>Incident</Button>}
           {t.assignee?.id !== me?.id && !closed && <Button icon={<UserCheck />} onClick={() => void assign(me!.id)}>Assign to me</Button>}
           {!closed && t.status !== "Resolved" && <Button variant="primary" icon={<CheckCircle2 />} onClick={() => setResolveOpen(true)}>Resolve</Button>}
           {t.status === "Resolved" && <Button icon={<RotateCcw />} onClick={() => { set("status", "Open"); }}>Reopen</Button>}
@@ -162,10 +204,22 @@ export function TicketWorkspace() {
 
       <div className="detail-grid">
         <div className="stack-lg">
+          {t.extras.mergedInto && (
+            <Banner kind="info" title={`Merged into ${t.extras.mergedInto.displayNumber}.`} action={<Link className="btn btn-sm" to={`/desk/tickets/${t.extras.mergedInto.number}`}>Open {t.extras.mergedInto.displayNumber}</Link>}>
+              This ticket is closed. Work continues on {t.extras.mergedInto.displayNumber}; both keep their full history.
+            </Banner>
+          )}
+          {t.extras.incident && <IncidentStrip i={t.extras.incident} staff />}
+          {t.extras.request?.approvalState === "Pending" && (
+            <Banner kind="warn" title="Waiting for approval.">Don't start the work until every approval stage is approved. The SLA clock is paused while it waits (demonstration default).</Banner>
+          )}
+          {t.extras.request?.approvalState === "Rejected" && <Banner kind="error" title="This request was not approved.">It was closed automatically. No action is needed.</Banner>}
           {t.priority === "P1Critical" && t.status !== "Resolved" && !closed && (
             <Banner kind="critical" title="Critical incident.">Production or shipping may be stopped. Respond immediately and keep {t.requester.name} updated.</Banner>
           )}
           <Panel title="Description" id="desc"><p className="description pre-wrap">{t.description}</p></Panel>
+          {t.extras.request && <RequestPanel r={t.extras.request} />}
+          {!merged && <DuplicatesPanel t={t} onMerge={(n) => setMergeOpen(n)} />}
 
           {t.resolutionNotes && (
             <Panel title="Resolution notes" id="res" actions={<span className="muted xsmall">Visible to {t.requester.name}</span>}>
@@ -184,9 +238,25 @@ export function TicketWorkspace() {
               {tab === "conversation" ? (
                 <>
                   <Conversation comments={t.comments} staffView requesterName={t.requester.name} now={now} />
-                  <Composer staff requesterName={t.requester.name} disabled={closed} onSend={send} />
+                  <Composer staff requesterName={t.requester.name} disabled={closed} onSend={send} templates={replyTemplates.data}
+                    onTemplateUsed={(id) => void api().replyTemplateUsed(id).catch(() => {})} />
                 </>
-              ) : <ActivityTimeline activity={t.activity} now={now} />}
+              ) : (
+                <>
+                  {t.extras.assignmentHistory.length > 0 && (
+                    <div>
+                      <h3 className="small" style={{ marginBottom: 6 }}>Assignment history</h3>
+                      <ol className="ref-list" aria-label="Assignment history">
+                        {t.extras.assignmentHistory.map((h, k) => (
+                          <li key={k} className="small"><span className="muted xsmall nowrap"><RelTime iso={h.at} now={now} /></span>
+                            <span>{h.to ? <>To <strong>{h.to}</strong></> : "Unassigned"}{h.from && <> from {h.from}</>}{h.by && <span className="muted"> · by {h.by.name}</span>}</span></li>
+                        ))}
+                      </ol>
+                    </div>
+                  )}
+                  <ActivityTimeline activity={t.activity} now={now} />
+                </>
+              )}
             </div>
           </section>
         </div>
@@ -206,6 +276,7 @@ export function TicketWorkspace() {
                   </Select>
                 )}
               </Field>
+              <Suggestions t={t} onAssign={(id) => void assign(id)} />
               <Field label="Status">
                 {(id) => (
                   <Select id={id} className="select-sm" value={draft.status} disabled={closed && !isAdmin} onChange={(e) => set("status", e.target.value as TicketStatus)}>
@@ -251,20 +322,11 @@ export function TicketWorkspace() {
             </div>
           </Panel>
 
-          <Panel title="SLA" id="sla">
-            <div className="stack">
-              <div>
-                <div className="muted xsmall">First response</div>
-                {t.firstResponseAt ? <span className="sla sla-ok"><CheckCircle2 size={15} aria-hidden />Responded {formatDateTime(t.firstResponseAt)}</span>
-                  : <SlaTimer due={t.firstResponseDueAt} start={t.createdAt} now={now} stopped={!["Open", "InProgress", "WaitingOnRequester"].includes(t.status)} />}
-              </div>
-              <div>
-                <div className="muted xsmall">Resolution</div>
-                {t.resolvedAt ? <span className="sla sla-ok"><CheckCircle2 size={15} aria-hidden />Resolved {formatDateTime(t.resolvedAt)}</span>
-                  : <SlaTimer due={t.resolutionDueAt} start={t.createdAt} now={now} bar stopped={closed} />}
-              </div>
-            </div>
-          </Panel>
+          <SlaPanel t={t} now={now} />
+          {t.extras.request && <ApprovalsPanel r={t.extras.request} now={now} />}
+          <RelationsPanel t={t} onChange={apply} />
+          <TagsPanel t={t} onChange={apply} />
+          <WatchersPanel t={t} onChange={apply} />
 
           <Panel title="Requester" id="req">
             <dl className="props">
@@ -292,6 +354,11 @@ export function TicketWorkspace() {
         </aside>
       </div>
 
+      <MergeDialog open={mergeOpen !== false} onClose={() => setMergeOpen(false)} t={t} initialTarget={typeof mergeOpen === "number" ? mergeOpen : undefined} onDone={apply} />
+      <EscalateDialog open={escalateOpen} onClose={() => setEscalateOpen(false)} t={t} onDone={apply} />
+      <LinkIncidentDialog open={linkIncOpen} onClose={() => setLinkIncOpen(false)} t={t} onDone={() => void ticket.reload()} onDeclare={() => setDeclareOpen(true)} />
+      <DeclareIncident open={declareOpen} onClose={() => setDeclareOpen(false)} ticketNumbers={[t.number]}
+        defaults={{ title: t.subject, description: t.description, locationId: t.locationId, categoryId: t.categoryId, line: t.productionLine }} />
       <ResolveDialog open={resolveOpen} onClose={() => setResolveOpen(false)} ticket={t}
         onResolve={async (notes) => {
           try {
