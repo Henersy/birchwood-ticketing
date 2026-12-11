@@ -492,6 +492,29 @@ public class RealtimeTests(TestApp app) : IClassFixture<TestApp>
     }
 
     [Fact]
+    public async Task Browser_style_token_connects_to_the_hub_but_is_not_accepted_anywhere_else()
+    {
+        // Browsers can't set X-Dev-User on a real-time connection; the SignalR client sends the credential as
+        // "Authorization: Bearer" on negotiate (and access_token on WebSockets), exactly like an Entra ID token.
+        var email = Birchwood.HelpDesk.Api.Data.DevelopmentSeed.Email(People.Dana);
+        await using var hub = new HubConnectionBuilder()
+            .WithUrl(new Uri(app.Server.BaseAddress, HelpDeskHub.Path), o =>
+            {
+                o.Transports = HttpTransportType.LongPolling;
+                o.HttpMessageHandlerFactory = _ => app.Server.CreateHandler();
+                o.AccessTokenProvider = () => Task.FromResult<string?>(email);
+            }).Build();
+        await hub.StartAsync();
+        Assert.Equal(HubConnectionState.Connected, hub.State);
+
+        // The same bearer value on a normal API route is not a development sign-in.
+        using var client = app.Server.CreateClient();
+        using var req = new HttpRequestMessage(HttpMethod.Get, "/api/me");
+        req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", email);
+        Assert.Equal(System.Net.HttpStatusCode.Unauthorized, (await client.SendAsync(req)).StatusCode);
+    }
+
+    [Fact]
     public async Task Anonymous_and_deactivated_users_cannot_connect()
     {
         var anon = new HubConnectionBuilder()

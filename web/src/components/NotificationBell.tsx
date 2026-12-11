@@ -47,7 +47,7 @@ export function NotificationBell() {
   return (
     <div className="user-menu" ref={ref}>
       <button type="button" className="btn btn-ghost btn-icon bell-btn" aria-haspopup="dialog" aria-expanded={open}
-        aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"} onClick={() => { setOpen(!open); if (!open) void data.reload(); }} data-testid="bell">
+        aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"} onClick={() => { setOpen(!open); if (!open) void data.reload(); }} data-testid="bell" data-unread={unread}>
         <Bell />
         {unread > 0 && <span className="bell-count" aria-hidden>{unread > 9 ? "9+" : unread}</span>}
       </button>

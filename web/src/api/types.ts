@@ -175,7 +175,7 @@ export interface TicketExtras {
 }
 
 export interface DuplicateCandidate {
-  kind: "Ticket" | "Incident"; number: number; displayNumber: string; title: string; statusLabel: string; score: number; reason: string;
+  kind: "ticket" | "incident"; number: number; displayNumber: string; title: string; statusLabel: string; score: number; reason: string;
   createdAt: string | null; requester: string | null;
 }
 export interface DuplicateCheck {

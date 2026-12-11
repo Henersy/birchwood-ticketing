@@ -67,7 +67,7 @@ export function IncidentList() {
               </div>
               <div className="card-list">
                 {list.data!.items.map((i) => (
-                  <Link key={i.number} to={`/desk/incidents/${i.number}`} className={["ticket-card", i.isMajor && "row-critical"].filter(Boolean).join(" ")}>
+                  <Link key={i.number} to={`/desk/incidents/${i.number}`} data-testid={`inc-card-${i.number}`} className={["ticket-card", i.isMajor && "row-critical"].filter(Boolean).join(" ")}>
                     <div className="spread"><span className="ticket-id">{i.displayNumber}</span><IncidentStatusPill status={i.status} label={i.statusLabel} /></div>
                     <strong>{i.title}</strong>
                     <div className="meta"><span>{i.locations.join(", ") || "No site set"}</span><span>{i.linkedTickets} tickets</span><span>Started <RelTime iso={i.startedAt} now={now} /></span></div>

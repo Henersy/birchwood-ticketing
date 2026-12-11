@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { ADMIN, apiAs, EMPLOYEE, EMPLOYEE2, session, TECH, unique } from "./helpers";
 
+// Each test opens its own browser sessions; close them so long cross-browser runs don't pile up live connections.
+test.afterEach(async ({ browser }) => { await Promise.all(browser.contexts().map((c) => c.close())); });
+
 /** Restricted pages and APIs. The browser guards are cosmetic; the API checks are what protect data. */
 
 test("an employee can't open the IT Desk or Administration pages", async ({ browser }) => {

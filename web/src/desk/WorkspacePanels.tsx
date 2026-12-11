@@ -205,10 +205,10 @@ export function DuplicatesPanel({ t, onMerge }: { t: TicketDetail; onMerge: (n: 
       <ul className="ref-list">
         {list.map((d) => (
           <li key={`${d.kind}-${d.number}`}>
-            <Link to={d.kind === "Incident" ? `/desk/incidents/${d.number}` : `/desk/tickets/${d.number}`} className="grow truncate">
+            <Link to={d.kind === "incident" ? `/desk/incidents/${d.number}` : `/desk/tickets/${d.number}`} className="grow truncate">
               <span className="ticket-id">{d.displayNumber}</span> {d.title}</Link>
             <span className="muted xsmall nowrap">{d.requester ?? d.statusLabel}</span>
-            {d.kind === "Ticket" && t.status !== "Closed" && <Button size="sm" variant="ghost" icon={<GitMerge />} aria-label={`Merge into ${d.displayNumber}`} onClick={() => onMerge(d.number)} />}
+            {d.kind === "ticket" && t.status !== "Closed" && <Button size="sm" variant="ghost" icon={<GitMerge />} aria-label={`Merge into ${d.displayNumber}`} onClick={() => onMerge(d.number)} />}
           </li>
         ))}
       </ul>

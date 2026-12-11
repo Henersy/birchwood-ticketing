@@ -19,7 +19,8 @@ test.beforeAll(async () => {
 
 test("employee portal screens fit and work", async ({ browser }, info) => {
   const page = await session(browser, EMPLOYEE, { ...info.project.use });
-  for (const [url, heading] of [["/", /Dana/], ["/submit", "Submit a ticket"], ["/tickets", "My tickets"], [`/tickets/${ticket}`, /Layout check/], ["/profile", /Profile|My profile/]] as const) {
+  for (const [url, heading] of [["/", /Dana/], ["/submit", "Submit a ticket"], ["/tickets", "My tickets"], [`/tickets/${ticket}`, /Layout check/], ["/profile", /Profile|My profile/],
+    ["/request", /Request something/], ["/request/new-employee", /New employee setup/]] as const) {
     await page.goto(url);
     await expect(page.getByRole("heading", { name: heading }).first()).toBeVisible();
     await noSideScroll(page, url);
@@ -48,7 +49,8 @@ test("navigation works at this screen size", async ({ browser }, info) => {
 
 test("IT Desk screens fit and work", async ({ browser }, info) => {
   const page = await session(browser, TECH, { ...info.project.use });
-  for (const [url, heading] of [["/desk", /Overview/], ["/desk/tickets", "All tickets"], [`/desk/tickets/${ticket}`, /Layout check/], ["/desk/settings", "Settings"]] as const) {
+  for (const [url, heading] of [["/desk", /Overview/], ["/desk/tickets", "All tickets"], [`/desk/tickets/${ticket}`, /Layout check/], ["/desk/settings", "Settings"],
+    ["/desk/incidents", "Incidents"], ["/desk/watching", "Watching"]] as const) {
     await page.goto(url);
     await expect(page.getByRole("heading", { name: heading }).first()).toBeVisible();
     await noSideScroll(page, url);
@@ -63,9 +65,10 @@ test("IT Desk screens fit and work", async ({ browser }, info) => {
 
 test("administration fits", async ({ browser }, info) => {
   const page = await session(browser, ADMIN, { ...info.project.use });
-  for (const url of ["/desk/admin/users", "/desk/admin/sla", "/desk/admin/audit"]) {
+  for (const url of ["/desk/admin/users", "/desk/admin/sla", "/desk/admin/audit", "/desk/admin/calendars", "/desk/admin/escalation",
+    "/desk/admin/requests", "/desk/admin/templates", "/desk/admin/automation", "/desk/approvals"]) {
     await page.goto(url);
-    await expect(page.getByRole("heading", { name: "Administration" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: url.endsWith("approvals") ? "Approvals" : "Administration" })).toBeVisible();
     await noSideScroll(page, url);
   }
 });

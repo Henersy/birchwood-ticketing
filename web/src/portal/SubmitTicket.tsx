@@ -123,7 +123,7 @@ export function SubmitTicket() {
             <ul>
               {dups.data.map((d) => (
                 <li key={`${d.kind}-${d.number}`} className="small">
-                  {d.kind === "Ticket" ? <><Link to={`/tickets/${d.number}`}>{d.displayNumber}</Link> {d.title} <span className="muted">({d.statusLabel}, your ticket)</span></>
+                  {d.kind === "ticket" ? <><Link to={`/tickets/${d.number}`}>{d.displayNumber}</Link> {d.title} <span className="muted">({d.statusLabel}, your ticket)</span></>
                     : <><strong>{d.title}</strong> <span className="muted">(IT is already working on this)</span></>}
                 </li>
               ))}

@@ -10,12 +10,13 @@ import type { ReplyTemplate } from "../api/types";
 import { ReplyTemplateDialog, ReplyTemplatesPanel } from "./admin/ServiceDeskAdmin";
 
 function MyReplies() {
+  const { isAdmin } = useSession();
   const replies = useAsync(() => api().replyTemplates(), []);
   const [editing, setEditing] = useState<ReplyTemplate | "new" | null>(null);
   return (
     <>
       <ReplyTemplatesPanel replies={replies} onEdit={setEditing} />
-      <ReplyTemplateDialog t={editing} canShare onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); await replies.reload(); }} />
+      <ReplyTemplateDialog t={editing} canShare={isAdmin} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); await replies.reload(); }} />
     </>
   );
 }

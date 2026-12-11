@@ -56,7 +56,10 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
         catch { if (!stopped) { setStatus("polling"); retry = window.setTimeout(start, 60_000); } }
       };
       await start();
-    })();
+    })().catch(() => {
+      // The SignalR script couldn't load (offline, or the page was navigating away). Pages keep working by polling.
+      if (!stopped) setStatus("polling");
+    });
     return () => {
       stopped = true;
       window.clearTimeout(retry);

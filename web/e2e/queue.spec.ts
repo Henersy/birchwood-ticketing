@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { apiAs, EMPLOYEE2, pageErrors, session, TECH, TECH2, unique } from "./helpers";
 
+// Each test opens its own browser sessions; close them so long cross-browser runs don't pile up live connections.
+test.afterEach(async ({ browser }) => { await Promise.all(browser.contexts().map((c) => c.close())); });
+
 test.describe.configure({ mode: "serial" });
 const tag = unique();
 let numbers: number[] = [];
@@ -46,6 +49,8 @@ test("bulk assignment to another technician", async ({ browser }) => {
   const page = await session(browser, TECH);
   await page.goto("/desk/unassigned");
   await page.getByLabel("Search tickets", { exact: true }).fill(tag);
+  await expect(page).toHaveURL(new RegExp(`q=${tag}`));          // the search has been applied before selecting
+  await expect(page.locator("tbody tr")).toHaveCount(numbers.length);
   for (const n of numbers) await page.getByLabel(`Select BW-${n}`).first().check();
   await expect(page.getByRole("region", { name: "Bulk actions" })).toContainText("3 selected");
   await page.getByLabel("Assign selected to").selectOption({ label: "Sam Patel" });

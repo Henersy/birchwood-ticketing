@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { ADMIN, apiAs, pageErrors, session, signIn, unique } from "./helpers";
 
+// Each test opens its own browser sessions; close them so long cross-browser runs don't pile up live connections.
+test.afterEach(async ({ browser }) => { await Promise.all(browser.contexts().map((c) => c.close())); });
+
 test.describe.configure({ mode: "serial" });
 
 const tag = unique();
@@ -29,6 +32,7 @@ test("administrator adds a user, grants IT Staff, and the new technician gets th
   const tech = await ctx.newPage();
   await tech.goto("/");
   await tech.getByRole("listitem").filter({ hasText: name }).click();
+  await expect(tech.locator(".user-menu-btn")).toContainText(name);
   await tech.goto("/desk");
   await expect(tech.getByRole("heading", { name: /Overview/ })).toBeVisible();
 

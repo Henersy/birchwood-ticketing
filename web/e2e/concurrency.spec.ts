@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { apiAs, EMPLOYEE, pageErrors, session, TECH, TECH2, unique } from "./helpers";
 
+// Each test opens its own browser sessions; close them so long cross-browser runs don't pile up live connections.
+test.afterEach(async ({ browser }) => { await Promise.all(browser.contexts().map((c) => c.close())); });
+
 /** Two technicians editing the same ticket at once: nobody's change is silently overwritten. */
 test("a stale save is refused, the editor keeps their changes, and can merge on top of the latest version", async ({ browser }) => {
   const emp = await apiAs(EMPLOYEE);

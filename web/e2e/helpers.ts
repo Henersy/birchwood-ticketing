@@ -15,7 +15,9 @@ export async function session(browser: Browser, email: string, options: Paramete
   const ctx = await browser.newContext({ baseURL: BASE, ...options });
   const page = await ctx.newPage();
   const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  // WebKit reports requests cancelled by a full page navigation (page.goto) as "Fetch API cannot load … due to access
+  // control checks". That is the browser aborting in-flight requests, not an app error, so only that exact message is ignored.
+  page.on("pageerror", (e) => { if (!/localhost:\d+\/.* due to access control checks\.$/.test(e.message)) errors.push(e.message); });
   (page as Page & { errors: string[] }).errors = errors;
   await signIn(page, email);
   return page;

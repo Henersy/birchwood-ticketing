@@ -780,13 +780,13 @@ export class DemoApi implements HelpDeskApi {
       let sc = score(`${t.subject} ${t.description}`);
       if (c.computerNameOrAssetTag && t.asset && t.asset.toLowerCase() === c.computerNameOrAssetTag.toLowerCase()) sc += 0.5;
       if (c.categoryId === t.categoryId) sc += 0.1;
-      if (sc >= 0.35) out.push({ kind: "Ticket", number: t.number, displayNumber: `BW-${t.number}`, title: t.subject, statusLabel: STATUS_LABEL[t.status], score: Math.min(1, sc),
+      if (sc >= 0.35) out.push({ kind: "ticket", number: t.number, displayNumber: `BW-${t.number}`, title: t.subject, statusLabel: STATUS_LABEL[t.status], score: Math.min(1, sc),
         reason: staff ? "Similar words" : "One of your open tickets looks similar", createdAt: t.createdAt, requester: staff ? this.person(s, t.requesterId)!.name : null });
     }
     for (const i of s.p3.incidents) {
       if (i.status === "Resolved" || i.status === "Closed") continue;
       const sc = score(`${i.title} ${i.description}`) + (c.locationId && i.locationIds.includes(c.locationId) ? 0.2 : 0);
-      if (sc >= 0.3) out.push({ kind: "Incident", number: i.number, displayNumber: `INC-${i.number}`, title: i.title, statusLabel: i.status, score: Math.min(1, sc),
+      if (sc >= 0.3) out.push({ kind: "incident", number: i.number, displayNumber: `INC-${i.number}`, title: i.title, statusLabel: i.status, score: Math.min(1, sc),
         reason: "IT is already working on a known problem", createdAt: staff ? i.startedAt : null, requester: null });
     }
     return out.sort((a, b) => b.score - a.score).slice(0, 5);
