@@ -6,7 +6,7 @@ tags: [status, phase-1]
 
 # Phase 1 report: backend, database and secure authorization
 
-Branch `phase1-backend`. Version 1 is preserved as Git tag `v1.0-localstorage`, and `main` and the GitHub Pages demo are unchanged.
+Branch `phase1-backend`. Version 1 is preserved on the Git branch `backup/v1.0-localstorage` (commit cc3c262), and `main` and the GitHub Pages demo are unchanged.
 
 ## Implemented
 

@@ -6,7 +6,7 @@ tags: [audit, v1]
 
 # Audit of version 1
 
-Version 1 (tagged `v1.0-localstorage` in Git) is a static web page published on GitHub Pages: `index.html` (employee portal), `it.html` (IT Desk with a Team & Roles tab), `common.js`, `portal.js`, `desk.js`, `styles.css`.
+Version 1 (preserved on the Git branch `backup/v1.0-localstorage`) is a static web page published on GitHub Pages: `index.html` (employee portal), `it.html` (IT Desk with a Team & Roles tab), `common.js`, `portal.js`, `desk.js`, `styles.css`.
 
 ## What works and is kept
 
