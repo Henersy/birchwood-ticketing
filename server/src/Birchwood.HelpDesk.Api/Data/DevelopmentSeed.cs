@@ -1,0 +1,70 @@
+using Birchwood.HelpDesk.Api.Domain;
+using Microsoft.EntityFrameworkCore;
+
+namespace Birchwood.HelpDesk.Api.Data;
+
+/// <summary>
+/// FICTIONAL people, sites and assets for local development and tests only.
+/// Uses the reserved ".test" domain so no address can belong to a real person.
+/// Never runs outside Development/Testing (see Program.cs).
+/// </summary>
+public static class DevelopmentSeed
+{
+    public const string Domain = "birchwood-demo.test";
+    public static string Email(string local) => $"{local}@{Domain}";
+
+    public static readonly (string Local, string Name, AppRole Role, string Dept, string Loc)[] People =
+    [
+        ("alex.morgan", "Alex Morgan", AppRole.Administrator, "Information Technology", "Plant 1"),
+        ("jordan.lee", "Jordan Lee", AppRole.ITStaff, "Information Technology", "Plant 1"),
+        ("sam.patel", "Sam Patel", AppRole.ITStaff, "Information Technology", "Plant 2"),
+        ("dana.whitfield", "Dana Whitfield", AppRole.Requester, "Production", "Plant 1"),
+        ("chris.romero", "Chris Romero", AppRole.Requester, "Shipping & Receiving", "Distribution Center"),
+        ("taylor.nguyen", "Taylor Nguyen", AppRole.Requester, "Quality Assurance", "Plant 2"),
+    ];
+
+    public static async Task SeedAsync(HelpDeskDbContext db, TimeProvider clock, CancellationToken ct = default)
+    {
+        if (await db.Users.AnyAsync(ct)) return;
+        var now = clock.GetUtcNow();
+
+        string[] locations = ["Plant 1", "Plant 2", "Distribution Center"];
+        db.Locations.AddRange(locations.Select((n, i) => new Location { Name = n, Code = $"L{i + 1}", SortOrder = (i + 1) * 10 }));
+
+        string[] departments =
+        [
+            "Production", "Shipping & Receiving", "Quality Assurance", "Maintenance", "Sanitation",
+            "Warehouse", "Office / Administration", "Sales", "Human Resources", "Information Technology",
+        ];
+        db.Departments.AddRange(departments.Select((n, i) => new Department { Name = n, SortOrder = (i + 1) * 10 }));
+        await db.SaveChangesAsync(ct);
+
+        var locs = await db.Locations.ToDictionaryAsync(l => l.Name, ct);
+        var depts = await db.Departments.ToDictionaryAsync(d => d.Name, ct);
+
+        foreach (var p in People)
+        {
+            db.Users.Add(new User
+            {
+                Email = Email(p.Local), DisplayName = p.Name, RoleId = (int)p.Role,
+                DepartmentId = depts[p.Dept].Id, LocationId = locs[p.Loc].Id, CreatedAt = now,
+            });
+        }
+        await db.SaveChangesAsync(ct);
+        var users = await db.Users.ToDictionaryAsync(u => u.Email, ct);
+
+        db.Assets.AddRange(
+            new Asset { ComputerName = "BW-P1-LBL-02", AssetTag = "BW-000231", SerialNumber = "DEMO-ZB-1182", Manufacturer = "Zebra", Model = "ZT411",
+                LocationId = locs["Plant 1"].Id, DepartmentId = depts["Production"].Id, Status = AssetStatus.Deployed,
+                DeployedOn = new DateOnly(2021, 3, 15), WarrantyExpiresOn = new DateOnly(2024, 3, 15), CreatedAt = now, UpdatedAt = now },
+            new Asset { ComputerName = "BW-P1-WS-114", AssetTag = "BW-000114", SerialNumber = "DEMO-DL-5521", Manufacturer = "Dell", Model = "OptiPlex 7010",
+                AssignedUserId = users[Email("dana.whitfield")].Id, LocationId = locs["Plant 1"].Id, DepartmentId = depts["Production"].Id,
+                OperatingSystem = "Windows 11 Enterprise", Status = AssetStatus.Deployed,
+                DeployedOn = new DateOnly(2023, 6, 1), WarrantyExpiresOn = new DateOnly(2026, 6, 1), CreatedAt = now, UpdatedAt = now },
+            new Asset { ComputerName = "BW-DC-HH-07", AssetTag = "BW-000507", SerialNumber = "DEMO-HH-0007", Manufacturer = "Honeywell", Model = "CT45",
+                AssignedUserId = users[Email("chris.romero")].Id, LocationId = locs["Distribution Center"].Id, DepartmentId = depts["Shipping & Receiving"].Id,
+                OperatingSystem = "Android 13", Status = AssetStatus.Deployed,
+                DeployedOn = new DateOnly(2024, 1, 10), WarrantyExpiresOn = new DateOnly(2027, 1, 10), CreatedAt = now, UpdatedAt = now });
+        await db.SaveChangesAsync(ct);
+    }
+}

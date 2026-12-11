@@ -1,0 +1,4 @@
+# EF Core generates these files; code-quality analyzers do not apply to them.
+[*.cs]
+generated_code = true
+dotnet_analyzer_diagnostic.severity = none

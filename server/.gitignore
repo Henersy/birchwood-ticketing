@@ -1,0 +1,13 @@
+# Build output
+bin/
+obj/
+publish/
+*.user
+.vs/
+TestResults/
+# Local runtime data (uploaded files, logs) - never committed
+**/App_Data/
+*.log
+# Secrets must never be committed
+appsettings.*.local.json
+*.pfx
