@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Birchwood Foods · Ticketing</title>
+  <title>Birchwood Foods · Submit a Ticket</title>
   <link rel="icon" href="assets/logo.png" />
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -12,76 +12,47 @@
     <div class="brand">
       <img src="assets/logo.png" alt="Birchwood Foods" />
       <div>
-        <h1>Service Desk</h1>
-        <p>Submit and track requests across plants and departments</p>
+        <h1>IT Help Desk</h1>
+        <p>Having a problem with a computer, printer or account? Let IT know.</p>
       </div>
     </div>
     <div class="top-actions">
-      <button class="btn ghost" id="exportCsv">Export CSV</button>
-      <button class="btn ghost" id="exportJson">Backup</button>
-      <label class="btn ghost" for="importJson">Restore</label>
-      <input type="file" id="importJson" accept="application/json" hidden />
-      <button class="btn primary" id="newTicketBtn">+ New Ticket</button>
+      <a class="btn ghost" id="deskLink" href="it.html" hidden>Go to IT Desk →</a>
+      <div class="user-area" id="userArea"></div>
     </div>
   </header>
 
-  <main>
-    <section class="stats" id="stats" aria-label="Ticket summary"></section>
-
-    <section class="toolbar" aria-label="Filters">
-      <input type="search" id="search" placeholder="Search tickets by ID, title, requester…" />
-      <select id="fStatus"><option value="">All statuses</option></select>
-      <select id="fPriority"><option value="">All priorities</option></select>
-      <select id="fCategory"><option value="">All categories</option></select>
-      <select id="fLocation"><option value="">All locations</option></select>
-      <select id="sort">
-        <option value="updated">Recently updated</option>
-        <option value="created">Newest first</option>
-        <option value="priority">Highest priority</option>
-      </select>
+  <main class="portal">
+    <section class="card">
+      <h2>Submit a ticket</h2>
+      <form id="newForm">
+        <label>What's the problem?<input name="title" required maxlength="120" placeholder="e.g. Label printer on Line 2 won't print" /></label>
+        <label>Details<textarea name="description" rows="5" required placeholder="What happened, when it started, any error message, the computer or printer name…"></textarea></label>
+        <div class="grid2">
+          <label>Category<select name="category" required></select></label>
+          <label>How urgent is it?<select name="priority" required></select></label>
+          <label>Where are you?<select name="location" required></select></label>
+          <label>Best way to reach you<input name="contact" maxlength="80" placeholder="Phone extension or email" /></label>
+        </div>
+        <p class="hint">Use <b>Urgent</b> only when production or shipping is stopped.</p>
+        <div class="dialog-actions"><button class="btn primary" type="submit">Submit Ticket</button></div>
+      </form>
+      <p class="success" id="success" hidden></p>
     </section>
 
-    <section class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>ID</th><th>Title</th><th>Category</th><th>Location</th>
-            <th>Priority</th><th>Status</th><th>Assignee</th><th>Updated</th>
-          </tr>
-        </thead>
-        <tbody id="rows"></tbody>
-      </table>
-      <p class="empty" id="empty" hidden>No tickets match your filters.</p>
+    <section class="card">
+      <div class="card-head">
+        <h2>My tickets</h2>
+        <label class="inline"><input type="checkbox" id="showClosed" /> Show resolved &amp; closed</label>
+      </div>
+      <div id="myTickets"></div>
     </section>
   </main>
 
-  <!-- New ticket dialog -->
-  <dialog id="newDialog">
-    <form id="newForm" method="dialog">
-      <h2>New Ticket</h2>
-      <label>Title<input name="title" required maxlength="120" placeholder="Short summary of the issue" /></label>
-      <label>Description<textarea name="description" rows="4" required placeholder="What happened? Line, equipment, lot number, etc."></textarea></label>
-      <div class="grid2">
-        <label>Category<select name="category" required></select></label>
-        <label>Priority<select name="priority" required></select></label>
-        <label>Location<select name="location" required></select></label>
-        <label>Assign to<select name="assignee"></select></label>
-        <label>Your name<input name="requester" required maxlength="60" /></label>
-        <label>Contact (ext. / email)<input name="contact" maxlength="80" /></label>
-      </div>
-      <div class="dialog-actions">
-        <button type="button" class="btn ghost" data-close>Cancel</button>
-        <button type="submit" class="btn primary">Submit Ticket</button>
-      </div>
-    </form>
-  </dialog>
-
-  <!-- Ticket detail drawer -->
-  <aside class="drawer" id="drawer" aria-hidden="true">
-    <div class="drawer-inner" id="drawerBody"></div>
-  </aside>
+  <aside class="drawer" id="drawer" aria-hidden="true"><div class="drawer-inner" id="drawerBody"></div></aside>
   <div class="scrim" id="scrim"></div>
 
-  <script src="app.js"></script>
+  <script src="common.js"></script>
+  <script src="portal.js"></script>
 </body>
 </html>

@@ -1,35 +1,48 @@
-# Birchwood Foods Service Desk
+# Birchwood Foods IT Help Desk
 
-A lightweight ticketing system for submitting and tracking requests across Birchwood Foods plants and departments.
+A lightweight IT ticketing system with two pages:
 
-## Features
+| Page | Who it's for | What they can do |
+|---|---|---|
+| `index.html`: **Submit a Ticket** | Everyone | Submit a ticket, follow their own tickets, reply to IT |
+| `it.html`: **IT Desk** | IT Staff and Admins | See every ticket, assign tickets to a person, change status/priority, reply |
+| `it.html` → **Team & Roles** tab | Admins | Add people, set each person's role, remove people |
 
-- Create tickets with title, description, category, priority, location, assignee and requester contact
-- Dashboard counts (open, in progress, waiting, resolved, urgent & unresolved); click a card to filter
-- Search, filter by status/priority/category/location, and sort
-- Ticket detail panel: change status, priority, assignee, category and location, with every change logged
-- Comments / activity history per ticket
-- Export to CSV (for Excel), plus JSON backup and restore
+Live site: https://henersy.github.io/birchwood-ticketing/ (IT Desk: `/it.html`)
 
-## Running it
+## Roles
 
-No install or server needed. Open `index.html` in a browser.
+- **Requester**: can submit tickets and see only their own.
+- **IT Staff**: can see and update all tickets, and can be assigned tickets.
+- **Admin**: everything IT Staff can do, plus manage people and roles.
 
-To host it for your team, any static web host works (GitHub Pages, an internal web server, SharePoint, etc.).
+The **first person to sign up becomes the Admin**. After that, new people who sign up are Requesters, and an Admin can promote them on the Team & Roles tab. There must always be at least one Admin. If someone stops being IT staff, their open tickets go back to **Unassigned**.
+
+## Working the queue
+
+- The IT Desk opens on **Assigned to me**. The **Unassigned** card shows tickets that still need an owner.
+- Assign a ticket straight from the **Assigned to** dropdown in the table, or open it and use **Assign to me**.
+- Set a ticket to **Waiting on Requester** when you need something from them. When they reply, it goes back to **Open** automatically.
+- Every change is logged with who made it.
 
 ## Customizing
 
-Edit the `CONFIG` block at the top of `app.js` to match your sites and teams:
-
-```js
-categories: [...],   // ticket categories
-locations:  [...],   // plants / buildings
-assignees:  [...],   // teams or people tickets can be assigned to
-idPrefix:   "BW-",   // ticket number prefix
-```
+Edit the `CONFIG` block at the top of `common.js` to change categories, locations, priorities, statuses and the ticket number prefix.
 
 ## Data storage (important)
 
-Tickets are saved in the **browser's local storage**. Each computer/browser keeps its own list of tickets, so this version suits one desk or one shared PC. Use **Backup** regularly, and **Restore** to move tickets to another machine.
+This version saves everything (tickets, people and roles) in the **browser's local storage**:
 
-To let the whole company share one ticket list, the next step is to add a small backend (for example a database with an API) and replace the `load()` / `save()` functions in `app.js`.
+- Each computer/browser has its own separate set of tickets and people. Tickets submitted on one PC **do not show up** on another PC.
+- Sign-in is "pick your name"; there are no passwords. Roles organize the screens but are **not security**: anyone using the browser could change the data.
+
+That makes it fine for a demo or a single shared PC. For real company-wide use it needs a server and database (for example on an internal Birchwood server), with real logins. All data access goes through `Store.load()` / `Store.save()` in `common.js`, so that is the part to replace.
+
+Admins can use **Backup all data** / **Restore backup** on the IT Desk to save or move everything.
+
+## Files
+
+- `index.html` + `portal.js`: Submit a Ticket page
+- `it.html` + `desk.js`: IT Desk and Team & Roles
+- `common.js`: shared data, roles, sign-in and the ticket detail panel
+- `styles.css`, `assets/logo.png`

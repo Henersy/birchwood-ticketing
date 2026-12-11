@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Birchwood Foods · IT Desk</title>
+  <link rel="icon" href="assets/logo.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="assets/logo.png" alt="Birchwood Foods" />
+      <div>
+        <h1>IT Desk</h1>
+        <p>Work the ticket queue and assign tickets to the team</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <a class="btn ghost" href="index.html">Submit a ticket</a>
+      <div class="user-area" id="userArea"></div>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs" hidden>
+    <button class="tab active" data-tab="tickets">Tickets</button>
+    <button class="tab" data-tab="team" id="teamTab" hidden>Team &amp; Roles</button>
+  </nav>
+
+  <main>
+    <section class="card" id="noAccess" hidden>
+      <h2>IT staff only</h2>
+      <p>Your account is set up as a <b>Requester</b>. Ask an Admin to give you the IT Staff role, or <a href="index.html">submit a ticket here</a>.</p>
+    </section>
+
+    <!-- Tickets tab -->
+    <div id="ticketsView" hidden>
+      <section class="stats" id="stats" aria-label="Ticket summary"></section>
+      <section class="toolbar" aria-label="Filters">
+        <input type="search" id="search" placeholder="Search by ID, title, requester…" />
+        <select id="fAssignee"></select>
+        <select id="fStatus"><option value="">All statuses</option></select>
+        <select id="fPriority"><option value="">All priorities</option></select>
+        <select id="fCategory"><option value="">All categories</option></select>
+        <select id="fLocation"><option value="">All locations</option></select>
+        <select id="sort">
+          <option value="updated">Recently updated</option>
+          <option value="created">Newest first</option>
+          <option value="priority">Highest priority</option>
+        </select>
+      </section>
+      <section class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>ID</th><th>Title</th><th>Requester</th><th>Category</th><th>Location</th>
+                <th>Priority</th><th>Status</th><th>Assigned to</th><th>Updated</th></tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p class="empty" id="empty" hidden>No tickets match your filters.</p>
+      </section>
+      <div class="footer-actions">
+        <button class="btn ghost small" id="exportCsv">Export CSV</button>
+        <button class="btn ghost small admin-only" id="exportJson">Backup all data</button>
+        <label class="btn ghost small admin-only" for="importJson">Restore backup</label>
+        <input type="file" id="importJson" accept="application/json" hidden />
+      </div>
+    </div>
+
+    <!-- Team & Roles tab (Admins) -->
+    <div id="teamView" hidden>
+      <section class="card">
+        <h2>Add a person</h2>
+        <form id="addUserForm" class="add-user">
+          <input name="name" required maxlength="60" placeholder="Full name" />
+          <input name="email" type="email" maxlength="80" placeholder="Work email" />
+          <select name="role"></select>
+          <button class="btn primary" type="submit">Add</button>
+        </form>
+        <p class="error" id="addUserError" hidden></p>
+        <ul class="role-help" id="roleHelp"></ul>
+      </section>
+      <section class="table-wrap">
+        <table>
+          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Assigned (open)</th><th>Submitted</th><th></th></tr></thead>
+          <tbody id="userRows"></tbody>
+        </table>
+      </section>
+    </div>
+  </main>
+
+  <aside class="drawer" id="drawer" aria-hidden="true"><div class="drawer-inner" id="drawerBody"></div></aside>
+  <div class="scrim" id="scrim"></div>
+
+  <script src="common.js"></script>
+  <script src="desk.js"></script>
+</body>
+</html>
