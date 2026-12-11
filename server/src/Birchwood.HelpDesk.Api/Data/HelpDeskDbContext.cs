@@ -29,6 +29,8 @@ public class HelpDeskDbContext(DbContextOptions<HelpDeskDbContext> options, Audi
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<Asset> Assets => Set<Asset>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<ImpactPriorityRule> ImpactPriorityRules => Set<ImpactPriorityRule>();
+    public DbSet<SavedView> SavedViews => Set<SavedView>();
 
     internal const string TicketNumberSequence = "TicketNumbers";
 
@@ -74,6 +76,13 @@ public class HelpDeskDbContext(DbContextOptions<HelpDeskDbContext> options, Audi
             e.HasIndex(a => a.ComputerName);
             e.HasIndex(a => a.SerialNumber);
         });
+
+        b.Entity<ImpactPriorityRule>(e =>
+        {
+            e.HasKey(x => x.Impact);
+            e.Property(x => x.Impact).ValueGeneratedNever();
+        });
+        b.Entity<SavedView>().HasIndex(v => new { v.OwnerId, v.Name }).IsUnique();
 
         b.Entity<AuditLog>(e =>
         {

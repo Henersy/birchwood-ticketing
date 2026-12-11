@@ -11,3 +11,5 @@ TestResults/
 # Secrets must never be committed
 appsettings.*.local.json
 *.pfx
+# Built web app (produced by `npm run build` in web/, or automatically by dotnet publish)
+src/Birchwood.HelpDesk.Api/wwwroot/

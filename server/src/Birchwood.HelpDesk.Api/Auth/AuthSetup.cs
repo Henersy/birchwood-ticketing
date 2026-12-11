@@ -58,6 +58,13 @@ public static class AuthSetup
             if (string.IsNullOrWhiteSpace(azure["TenantId"]) || string.IsNullOrWhiteSpace(azure["ClientId"]))
                 throw new InvalidOperationException(
                     "Entra ID sign-in is selected but AzureAd:TenantId / AzureAd:ClientId are not configured. See docs/deployment/entra-id-app-registration.md.");
+            // "common", "organizations" or "consumers" would accept accounts from ANY Microsoft tenant. Only the company's own tenant id is allowed.
+            if (!Guid.TryParse(azure["TenantId"], out var tenantId))
+                throw new InvalidOperationException(
+                    "AzureAd:TenantId must be the company's Directory (tenant) ID, a GUID. Multi-tenant values such as 'common' or 'organizations' are not allowed.");
+            if (!Guid.TryParse(azure["ClientId"], out _))
+                throw new InvalidOperationException("AzureAd:ClientId must be the API app registration's Application (client) ID, a GUID.");
+            builder.Services.PostConfigure<RoleMappingOptions>(o => o.RequiredTenantId = tenantId);
             builder.Services.AddAuthentication(Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerDefaults.AuthenticationScheme)
                 .AddMicrosoftIdentityWebApi(azure);
         }

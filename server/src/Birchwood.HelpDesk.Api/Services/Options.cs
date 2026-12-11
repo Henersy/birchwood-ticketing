@@ -16,6 +16,31 @@ public sealed class AttachmentOptions
     public string StoragePath { get; set; } = "App_Data/attachments";
     public long MaxFileBytes { get; set; } = 10 * 1024 * 1024;
     public int MaxFilesPerTicket { get; set; } = 20;
+    public AttachmentScannerOptions Scanner { get; set; } = new();
+}
+
+public enum AttachmentScannerMode
+{
+    /// <summary>No scanning by the app (development). Server antivirus may still scan the storage folder.</summary>
+    None = 0,
+    /// <summary>Run a command-line scanner on each upload before it is stored, e.g. Microsoft Defender's MpCmdRun.exe.</summary>
+    Command = 1,
+}
+
+public sealed class AttachmentScannerOptions
+{
+    public AttachmentScannerMode Mode { get; set; } = AttachmentScannerMode.None;
+    /// <summary>When true the app refuses to start unless a scanner is configured. Recommended for production.</summary>
+    public bool Required { get; set; }
+    /// <summary>Full path of the scanner, e.g. C:\Program Files\Windows Defender\MpCmdRun.exe.</summary>
+    public string? Command { get; set; }
+    /// <summary>Arguments, one per item; "{file}" is replaced with the uploaded file's path. Passed without a shell.</summary>
+    public string[] Arguments { get; set; } = [];
+    /// <summary>Exit codes that mean "no threat found". MpCmdRun: 0.</summary>
+    public int[] CleanExitCodes { get; set; } = [0];
+    /// <summary>Exit codes that mean "threat found". MpCmdRun: 2. Any other code is a scanner error and the upload is refused.</summary>
+    public int[] InfectedExitCodes { get; set; } = [2];
+    public int TimeoutSeconds { get; set; } = 60;
 }
 
 public sealed class NotificationOptions

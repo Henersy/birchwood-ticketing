@@ -38,7 +38,19 @@ var authMode = builder.AddHelpDeskAuthentication();
 builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<TicketService>();
 builder.Services.AddScoped<AttachmentService>();
-builder.Services.AddSingleton<IAttachmentScanner, NoAttachmentScanner>();
+var scanner = config.GetSection("Attachments:Scanner").Get<AttachmentScannerOptions>() ?? new AttachmentScannerOptions();
+if (scanner.Mode == AttachmentScannerMode.Command)
+{
+    if (string.IsNullOrWhiteSpace(scanner.Command) || !scanner.Arguments.Any(a => a.Contains("{file}", StringComparison.Ordinal)))
+        throw new InvalidOperationException("Attachments:Scanner:Mode is Command but Command, or an Arguments entry containing {file}, is missing.");
+    builder.Services.AddSingleton<IAttachmentScanner, CommandLineAttachmentScanner>();
+}
+else
+{
+    if (scanner.Required)
+        throw new InvalidOperationException("Attachments:Scanner:Required is true but no scanner is configured. See docs/deployment/iis-deployment.md.");
+    builder.Services.AddSingleton<IAttachmentScanner, NoAttachmentScanner>();
+}
 builder.Services.AddHostedService<SlaMonitor>();
 builder.Services.AddProblemDetails();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -87,7 +99,8 @@ await using (var scope = app.Services.CreateAsyncScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<HelpDeskDbContext>();
     // Development applies migrations automatically. Production applies them as a deliberate deployment step (see docs).
-    if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing") || config.GetValue<bool>("Database:MigrateOnStartup"))
+    var skipForTests = app.Environment.IsEnvironment("Testing") && config.GetValue<bool>("Database:SkipMigrationsForTests");
+    if (!skipForTests && (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing") || config.GetValue<bool>("Database:MigrateOnStartup")))
         await db.Database.MigrateAsync();
     if ((app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing")) && config.GetValue<bool>("Database:SeedFictionalData"))
         await DevelopmentSeed.SeedAsync(db, TimeProvider.System);
@@ -101,7 +114,21 @@ if (!app.Environment.IsDevelopment() && !app.Environment.IsEnvironment("Testing"
     app.UseHsts();
     app.UseHttpsRedirection();
 }
-app.UseSecurityHeaders();
+var signInOrigin = authMode == AuthModes.EntraId
+    ? new Uri(config["AzureAd:Instance"] ?? "https://login.microsoftonline.com/").GetLeftPart(UriPartial.Authority)
+    : null;
+app.UseSecurityHeaders(signInOrigin);
+// The web app (built into wwwroot). Static files are public: they contain no data, only the app's code.
+app.UseDefaultFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = ctx =>
+    {
+        // Hashed build assets can be cached for a year; index.html must always be re-checked so updates reach everyone.
+        ctx.Context.Response.Headers.CacheControl = ctx.Context.Request.Path.StartsWithSegments("/assets", StringComparison.OrdinalIgnoreCase)
+            ? "public, max-age=31536000, immutable" : "no-cache";
+    },
+});
 app.UseAuditContext();
 if (authMode == AuthModes.Development)
     app.Use(async (ctx, next) => { ctx.Response.Headers["X-HelpDesk-Auth-Mode"] = "Development"; await next(); });
@@ -123,6 +150,19 @@ app.MapAccountEndpoints();
 app.MapTicketEndpoints();
 app.MapAdminEndpoints();
 app.MapAssetEndpoints();
+app.MapWorkspaceEndpoints(authMode, app.Environment, config);
+
+// Unknown API routes are a 404, never the web app's page. (GET only: other methods simply find no endpoint.)
+app.MapMethods("/api/{**rest}", ["GET", "HEAD"], () => Results.Problem(statusCode: 404, title: "Not found.")).AllowAnonymous().ExcludeFromDescription();
+// Every other GET is a page of the single-page app (e.g. /desk/tickets/10001), if it has been built into wwwroot.
+var spaIndex = Path.Combine(app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot"), "index.html");
+if (File.Exists(spaIndex))
+    app.MapGet("{*path:nonfile}", (HttpContext ctx) =>
+        {
+            ctx.Response.Headers.CacheControl = "no-cache";
+            return Results.File(spaIndex, "text/html; charset=utf-8");
+        })
+        .AllowAnonymous().WithOrder(int.MaxValue).ExcludeFromDescription();
 
 await app.RunAsync();
 

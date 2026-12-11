@@ -127,6 +127,16 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)");
 
+                    b.Property<string>("ScanDetail")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("ScanStatus")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("ScannedAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<string>("Sha256")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -234,6 +244,64 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("Departments");
+                });
+
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.ImpactPriorityRule", b =>
+                {
+                    b.Property<int>("Impact")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int>("Priority")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("Impact");
+
+                    b.ToTable("ImpactPriorityRules");
+
+                    b.HasData(
+                        new
+                        {
+                            Impact = 1,
+                            Label = "Production or shipping is stopped",
+                            Priority = 1,
+                            SortOrder = 10
+                        },
+                        new
+                        {
+                            Impact = 2,
+                            Label = "Major outage affecting a whole site",
+                            Priority = 1,
+                            SortOrder = 20
+                        },
+                        new
+                        {
+                            Impact = 3,
+                            Label = "Several people or a whole area can't work normally",
+                            Priority = 2,
+                            SortOrder = 30
+                        },
+                        new
+                        {
+                            Impact = 4,
+                            Label = "Only me (or one person) is affected",
+                            Priority = 3,
+                            SortOrder = 40
+                        },
+                        new
+                        {
+                            Impact = 5,
+                            Label = "General request or question, not urgent",
+                            Priority = 4,
+                            SortOrder = 50
+                        });
                 });
 
             modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.Location", b =>
@@ -371,6 +439,38 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
                             Description = "All IT Staff permissions plus users, roles, reference data, SLA, audit and reports.",
                             Name = "Administrator"
                         });
+                });
+
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.SavedView", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<int>("OwnerId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Query")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("SavedViews");
                 });
 
             modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.SlaPolicy", b =>
@@ -814,6 +914,9 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
                     b.Property<int?>("DepartmentId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("DirectoryRole")
+                        .HasColumnType("int");
+
                     b.Property<string>("DisplayName")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -923,6 +1026,17 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
                     b.Navigation("RecipientUser");
 
                     b.Navigation("Ticket");
+                });
+
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.SavedView", b =>
+                {
+                    b.HasOne("Birchwood.HelpDesk.Api.Domain.User", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Owner");
                 });
 
             modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.Ticket", b =>

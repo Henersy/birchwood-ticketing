@@ -10,16 +10,75 @@ using Microsoft.Extensions.Options;
 
 namespace Birchwood.HelpDesk.Api.Services;
 
-/// <summary>Hook for antivirus scanning (e.g. Microsoft Defender) once IT chooses a product. Default: no scanning.</summary>
+public enum ScanOutcome { NotScanned, Clean, Infected, Error }
+
+public sealed record ScanResult(ScanOutcome Outcome, string? Detail = null);
+
+/// <summary>Antivirus hook. Every upload is scanned before it is stored; anything but Clean/NotScanned is refused.</summary>
 public interface IAttachmentScanner
 {
-    /// <returns>null if clean, otherwise the reason the file was rejected.</returns>
-    Task<string?> ScanAsync(string path, CancellationToken ct);
+    Task<ScanResult> ScanAsync(string path, CancellationToken ct);
 }
 
+/// <summary>Development default: no scanning by the app.</summary>
 public sealed class NoAttachmentScanner : IAttachmentScanner
 {
-    public Task<string?> ScanAsync(string path, CancellationToken ct) => Task.FromResult<string?>(null);
+    public Task<ScanResult> ScanAsync(string path, CancellationToken ct) => Task.FromResult(new ScanResult(ScanOutcome.NotScanned));
+}
+
+/// <summary>
+/// Runs a configured command-line scanner (for example Microsoft Defender: MpCmdRun.exe -Scan -ScanType 3 -File {file} -DisableRemediation).
+/// Fails closed: a timeout, an unknown exit code or a file removed by real-time protection all refuse the upload.
+/// </summary>
+public sealed partial class CommandLineAttachmentScanner(IOptions<AttachmentOptions> options, ILogger<CommandLineAttachmentScanner> log) : IAttachmentScanner
+{
+    public async Task<ScanResult> ScanAsync(string path, CancellationToken ct)
+    {
+        var o = options.Value.Scanner;
+        if (!File.Exists(path)) return new ScanResult(ScanOutcome.Infected, "Removed by real-time protection");
+        var psi = new System.Diagnostics.ProcessStartInfo(o.Command!)
+        {
+            UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true,
+        };
+        foreach (var a in o.Arguments) psi.ArgumentList.Add(a.Replace("{file}", path, StringComparison.Ordinal));
+        try
+        {
+            using var p = System.Diagnostics.Process.Start(psi) ?? throw new InvalidOperationException("Scanner did not start.");
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(Math.Max(5, o.TimeoutSeconds)));
+            var stdout = p.StandardOutput.ReadToEndAsync(timeout.Token);
+            _ = p.StandardError.ReadToEndAsync(timeout.Token);
+            try { await p.WaitForExitAsync(timeout.Token); }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                p.Kill(entireProcessTree: true);
+                return new ScanResult(ScanOutcome.Error, "Scanner timed out");
+            }
+            var output = await stdout;
+            if (!File.Exists(path)) return new ScanResult(ScanOutcome.Infected, "Removed by real-time protection");
+            if (o.CleanExitCodes.Contains(p.ExitCode)) return new ScanResult(ScanOutcome.Clean);
+            if (o.InfectedExitCodes.Contains(p.ExitCode)) return new ScanResult(ScanOutcome.Infected, FirstLine(output));
+            LogScannerExit(log, p.ExitCode);
+            return new ScanResult(ScanOutcome.Error, $"Scanner exit code {p.ExitCode}");
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
+        {
+            LogScannerFailed(log, ex);
+            return new ScanResult(ScanOutcome.Error, "Scanner could not run");
+        }
+    }
+
+    private static string? FirstLine(string s)
+    {
+        var line = s.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault(l => l.Length > 0);
+        return line is { Length: > 150 } ? line[..150] : line;
+    }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Attachment scanner returned unexpected exit code {ExitCode}")]
+    private static partial void LogScannerExit(ILogger logger, int exitCode);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Attachment scanner failed to run")]
+    private static partial void LogScannerFailed(ILogger logger, Exception ex);
 }
 
 public sealed record AttachmentDownload(string Path, string ContentType, string FileName);
@@ -104,6 +163,7 @@ public sealed class AttachmentService(
         var finalPath = Path.Combine(root, stored);
         var tempPath = finalPath + ".upload";
         string sha;
+        ScanResult scan;
         try
         {
             await using (var input = file.OpenReadStream())
@@ -130,8 +190,17 @@ public sealed class AttachmentService(
                 sha = Convert.ToHexString(hash.GetHashAndReset());
             }
 
-            var problem = await scanner.ScanAsync(tempPath, ct);
-            if (problem is not null) throw AppProblemException.BadRequest("The file was rejected by the virus scanner: " + problem);
+            scan = await scanner.ScanAsync(tempPath, ct);
+            if (scan.Outcome is ScanOutcome.Infected or ScanOutcome.Error)
+            {
+                db.AddAuditEvent(scan.Outcome == ScanOutcome.Infected ? "AttachmentRejectedMalware" : "AttachmentScanFailed", nameof(Attachment), null,
+                    new { Ticket = ticket.DisplayNumber, FileName = fileName, Sha256 = sha, scan.Detail });
+                await db.SaveChangesAsync(ct);
+                throw scan.Outcome == ScanOutcome.Infected
+                    ? AppProblemException.BadRequest("The file was blocked by the virus scanner and was not uploaded.")
+                    : new AppProblemException(StatusCodes.Status503ServiceUnavailable, "The file could not be checked for viruses.",
+                        "It was not uploaded. Please try again in a few minutes; if it keeps happening, contact IT.");
+            }
             File.Move(tempPath, finalPath);
         }
         finally
@@ -144,6 +213,8 @@ public sealed class AttachmentService(
         {
             Id = Guid.NewGuid(), TicketId = ticket.Id, UploadedById = caller.Id, OriginalFileName = fileName, StoredFileName = stored,
             ContentType = kind.ContentType, SizeBytes = file.Length, Sha256 = sha, IsInternal = isInternal, CreatedAt = now,
+            ScanStatus = scan.Outcome == ScanOutcome.Clean ? AttachmentScanStatus.Clean : AttachmentScanStatus.NotScanned,
+            ScannedAt = scan.Outcome == ScanOutcome.Clean ? now : null, ScanDetail = scan.Detail,
         };
         db.Attachments.Add(att);
         var uploader = await db.Users.FirstAsync(u => u.Id == caller.Id, ct);
@@ -160,7 +231,8 @@ public sealed class AttachmentService(
         }
         catch { File.Delete(finalPath); throw; }
 
-        return new AttachmentDto(att.Id, att.OriginalFileName, att.ContentType, att.SizeBytes, new PersonRef(uploader.Id, uploader.DisplayName), att.IsInternal, att.CreatedAt);
+        return new AttachmentDto(att.Id, att.OriginalFileName, att.ContentType, att.SizeBytes, new PersonRef(uploader.Id, uploader.DisplayName),
+            att.IsInternal, att.CreatedAt, att.ScanStatus);
     }
 
     public async Task<AttachmentDownload> GetForDownloadAsync(Guid id, Caller caller, CancellationToken ct)

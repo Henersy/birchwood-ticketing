@@ -60,18 +60,40 @@ public sealed class TicketService(
                                          || t.Requester!.DisplayName.Contains(search) || (t.ComputerNameOrAssetTag != null && t.ComputerNameOrAssetTag.Contains(search)));
         }
 
-        tickets = (q.Sort ?? "updated").ToLowerInvariant() switch
-        {
-            "created" => tickets.OrderByDescending(t => t.CreatedAt),
-            "priority" => tickets.OrderBy(t => t.Priority).ThenByDescending(t => t.UpdatedAt),
-            "due" => tickets.OrderBy(t => t.ResolutionDueAt == null).ThenBy(t => t.ResolutionDueAt),
-            "updated" => tickets.OrderByDescending(t => t.UpdatedAt),
-            _ => throw AppProblemException.BadRequest("sort must be updated, created, priority or due."),
-        };
+        tickets = ApplySort(tickets, q.Sort, q.Dir);
 
         var total = await tickets.CountAsync(ct);
         var items = await WithSummaryIncludes(tickets).Skip((page - 1) * size).Take(size).ToListAsync(ct);
         return new PagedResult<TicketSummaryDto>(items.Select(t => ToSummary(t, now)).ToList(), page, size, total);
+    }
+
+    /// <summary>Sorting for every queue column. Ties are broken by ticket number so paging is stable.</summary>
+    private static IQueryable<Ticket> ApplySort(IQueryable<Ticket> t, string? sort, string? dir)
+    {
+        var key = (sort ?? "updated").ToLowerInvariant();
+        bool? asc = (dir ?? "").ToLowerInvariant() switch
+        {
+            "" => null, "asc" => true, "desc" => false,
+            _ => throw AppProblemException.BadRequest("dir must be asc or desc."),
+        };
+        IOrderedQueryable<Ticket> By<TK>(System.Linq.Expressions.Expression<Func<Ticket, TK>> k, bool defaultAsc) =>
+            asc ?? defaultAsc ? t.OrderBy(k) : t.OrderByDescending(k);
+        var ordered = key switch
+        {
+            "updated" => By(x => x.UpdatedAt, false),
+            "created" => By(x => x.CreatedAt, false),
+            "number" => By(x => x.Number, false),
+            "priority" => By(x => x.Priority, true),
+            "status" => By(x => x.Status, true),
+            "subject" => By(x => x.Subject, true),
+            "requester" => By(x => x.Requester!.DisplayName, true),
+            "location" => By(x => x.Location!.Name, true),
+            "assignee" => By(x => x.Assignee == null ? "" : x.Assignee.DisplayName, true),
+            "due" => (asc ?? true) ? t.OrderBy(x => x.ResolutionDueAt == null).ThenBy(x => x.ResolutionDueAt)
+                                   : t.OrderBy(x => x.ResolutionDueAt == null).ThenByDescending(x => x.ResolutionDueAt),
+            _ => throw AppProblemException.BadRequest("sort must be one of updated, created, number, priority, status, subject, requester, location, assignee, due."),
+        };
+        return key == "number" ? ordered : ordered.ThenByDescending(x => x.Number);
     }
 
     private IQueryable<Ticket> ApplyView(IQueryable<Ticket> t, string? view, Caller caller, DateTimeOffset now)
@@ -130,9 +152,14 @@ public sealed class TicketService(
             .ToListAsync(ct);
         workload = [.. workload.OrderByDescending(w => w.Open).ThenBy(w => w.Name)];
 
+        var activity = await db.TicketActivities.AsNoTracking().Include(a => a.Ticket).Include(a => a.Actor)
+            .OrderByDescending(a => a.Id).Take(15).ToListAsync(ct);
+
         return new DashboardDto(counts?.Mine ?? 0, counts?.Unassigned ?? 0, counts?.All ?? 0, counts?.Critical ?? 0,
             counts?.Waiting ?? 0, counts?.Overdue ?? 0, resolvedToday, recent,
-            critical.Select(t => ToSummary(t, now)).ToList(), workload);
+            critical.Select(t => ToSummary(t, now)).ToList(), workload,
+            activity.Select(a => new RecentActivityDto(a.Id, a.Ticket!.Number, a.Ticket.DisplayNumber, a.Ticket.Subject, a.Type, a.Description,
+                a.Actor is null ? null : new PersonRef(a.Actor.Id, a.Actor.DisplayName), a.IsInternal, a.CreatedAt)).ToList());
     }
 
     public async Task<TicketDetailDto> GetAsync(int number, Caller caller, CancellationToken ct)
@@ -160,11 +187,14 @@ public sealed class TicketService(
             ProductionLine = TextInput.Clean(r.ProductionLine, 100),
             ComputerNameOrAssetTag = TextInput.Clean(r.ComputerNameOrAssetTag, 100),
             ContactInfo = TextInput.Clean(r.ContactInfo, 200),
-            BusinessImpact = impact, Priority = TicketWorkflow.SuggestedPriority(impact),
+            BusinessImpact = impact,
+            Priority = await db.ImpactPriorityRules.Where(x => x.Impact == impact).Select(x => (TicketPriority?)x.Priority).FirstOrDefaultAsync(ct)
+                       ?? TicketWorkflow.SuggestedPriority(impact),
             Status = TicketStatus.Open, RequesterId = requester.Id, CreatedAt = now, UpdatedAt = now,
         };
         t.AssetId = await MatchAssetAsync(t.ComputerNameOrAssetTag, ct);
-        await ApplySlaAsync(t, now, ct);
+        t.Location = await db.Locations.FirstAsync(l => l.Id == t.LocationId, ct);
+        var policy = await ApplySlaAsync(t, now, ct);
 
         // One transaction: the ticket, its first activity entry and its notifications are saved together or not at all.
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
@@ -172,7 +202,7 @@ public sealed class TicketService(
             db.Tickets.Add(t);
             await db.SaveChangesAsync(ct); // assigns the ticket number from the database sequence
             AddActivity(t, caller.Id, ActivityType.Created, $"Ticket submitted by {requester.DisplayName}");
-            notify.TicketSubmitted(t, requester);
+            notify.TicketSubmitted(t, requester, policy?.NotifyImmediately ?? false);
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
         }
@@ -194,11 +224,15 @@ public sealed class TicketService(
         {
             var old = t.Priority;
             t.Priority = p;
-            await ApplySlaAsync(t, t.CreatedAt, ct);
+            var policy = await ApplySlaAsync(t, t.CreatedAt, ct);
             AddActivity(t, caller.Id, ActivityType.PriorityChanged,
                 $"Priority changed from {TicketWorkflow.Label(old)} to {TicketWorkflow.Label(p)} by {actor.DisplayName}",
                 TicketWorkflow.Label(old), TicketWorkflow.Label(p));
-            if (p == TicketPriority.P1Critical) notify.CriticalIncident(t, actor.DisplayName);
+            if (policy?.NotifyImmediately == true && p < old)
+            {
+                t.Location ??= await db.Locations.FirstAsync(l => l.Id == t.LocationId, ct);
+                notify.CriticalIncident(t, actor.DisplayName);
+            }
         }
 
         if (r.CategoryId is { } c && c != t.CategoryId)
@@ -440,13 +474,14 @@ public sealed class TicketService(
         db.Entry(t).Property(x => x.RowVersion).OriginalValue = expected;
     }
 
-    private async Task ApplySlaAsync(Ticket t, DateTimeOffset from, CancellationToken ct, bool resolutionOnly = false)
+    private async Task<SlaPolicy?> ApplySlaAsync(Ticket t, DateTimeOffset from, CancellationToken ct, bool resolutionOnly = false)
     {
         var policy = await db.SlaPolicies.AsNoTracking().FirstOrDefaultAsync(p => p.Priority == t.Priority, ct);
-        if (policy is null) return;
+        if (policy is null) return null;
         if (!resolutionOnly) t.FirstResponseDueAt = t.CreatedAt.AddMinutes(policy.FirstResponseMinutes);
         t.ResolutionDueAt = from.AddMinutes(policy.ResolutionMinutes);
         t.SlaWarningSentAt = null;
+        return policy;
     }
 
     private async Task<int?> MatchAssetAsync(string? text, CancellationToken ct)
@@ -534,7 +569,7 @@ public sealed class TicketService(
             x.BusinessImpact, x.CategoryId, x.Category!.Name, x.Category.IsProductionRelated,
             x.LocationId, x.Location!.Name, x.DepartmentId, x.Department?.Name,
             x.ProductionLine, x.ComputerNameOrAssetTag, x.ContactInfo,
-            new PersonRef(x.RequesterId, x.Requester!.DisplayName), x.Requester.Email,
+            new PersonRef(x.RequesterId, x.Requester!.DisplayName), x.Requester.Email, x.Requester.Phone, x.Requester.JobTitle,
             x.Assignee is null ? null : new PersonRef(x.Assignee.Id, x.Assignee.DisplayName), x.ResolutionNotes,
             x.CreatedAt, x.UpdatedAt, x.FirstResponseAt, x.ResolvedAt, x.FirstResponseDueAt, x.ResolutionDueAt, IsOverdue(x, now),
             x.RequesterId == caller.Id && TicketWorkflow.CanRequesterReopen(x, now, Opts.ReopenWindowDays),
@@ -545,6 +580,6 @@ public sealed class TicketService(
             activity.Select(a => new ActivityDto(a.Id, a.Type, a.Description,
                 a.Actor is null ? null : new PersonRef(a.Actor.Id, a.Actor.DisplayName), a.IsInternal, a.CreatedAt)).ToList(),
             files.Select(f => new AttachmentDto(f.Id, f.OriginalFileName, f.ContentType, f.SizeBytes,
-                new PersonRef(f.UploadedById, f.UploadedBy!.DisplayName), f.IsInternal, f.CreatedAt)).ToList());
+                new PersonRef(f.UploadedById, f.UploadedBy!.DisplayName), f.IsInternal, f.CreatedAt, f.ScanStatus)).ToList());
     }
 }

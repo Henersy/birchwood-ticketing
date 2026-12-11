@@ -29,7 +29,15 @@ internal static class ReferenceData
             Id = i + 1, Name = name, SortOrder = (i + 1) * 10, IsActive = true, IsProductionRelated = production.Contains(name),
         }));
 
-        // Starting targets; Administrators can change them in the app.
+        // Starting suggestions only: Administrators change them under Administration > Priority rules.
+        b.Entity<ImpactPriorityRule>().HasData(
+            new ImpactPriorityRule { Impact = BusinessImpact.ProductionOrShippingStopped, Label = "Production or shipping is stopped", Priority = TicketPriority.P1Critical, SortOrder = 10 },
+            new ImpactPriorityRule { Impact = BusinessImpact.SiteWideOutage, Label = "Major outage affecting a whole site", Priority = TicketPriority.P1Critical, SortOrder = 20 },
+            new ImpactPriorityRule { Impact = BusinessImpact.MultipleEmployeesAffected, Label = "Several people or a whole area can't work normally", Priority = TicketPriority.P2High, SortOrder = 30 },
+            new ImpactPriorityRule { Impact = BusinessImpact.SingleEmployeeAffected, Label = "Only me (or one person) is affected", Priority = TicketPriority.P3Medium, SortOrder = 40 },
+            new ImpactPriorityRule { Impact = BusinessImpact.GeneralRequest, Label = "General request or question, not urgent", Priority = TicketPriority.P4Low, SortOrder = 50 });
+
+        // Starting targets (placeholders until IT management confirms them); Administrators change them in the app.
         b.Entity<SlaPolicy>().HasData(
             new SlaPolicy { Id = 1, Priority = TicketPriority.P1Critical, Name = "P1 Critical: production/shipping stopped or site-wide outage",
                 FirstResponseMinutes = 15, ResolutionMinutes = 4 * 60, WarningAtPercent = 50, EscalateIfUnassignedMinutes = 10, NotifyImmediately = true },

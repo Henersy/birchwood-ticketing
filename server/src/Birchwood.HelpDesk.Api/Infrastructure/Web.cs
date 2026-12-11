@@ -100,17 +100,39 @@ public static class WebSetup
         }));
     }
 
-    /// <summary>Security headers for every response. The API returns JSON or downloads, so the CSP can be strict.</summary>
-    public static void UseSecurityHeaders(this WebApplication app) => app.Use(async (ctx, next) =>
+    /// <summary>The page Microsoft sign-in returns to inside a hidden frame when renewing tokens. It must be frameable by this site only.</summary>
+    public const string AuthRedirectPage = "/auth-redirect.html";
+
+    /// <summary>
+    /// Security headers for every response. API responses (JSON or downloads) get a CSP that allows nothing.
+    /// The web app's pages get a CSP that allows only this site's own scripts and styles, plus Microsoft sign-in.
+    /// </summary>
+    public static void UseSecurityHeaders(this WebApplication app, string? signInOrigin) => app.Use(async (ctx, next) =>
     {
         var h = ctx.Response.Headers;
+        var path = ctx.Request.Path;
         h.XContentTypeOptions = "nosniff";
-        h.XFrameOptions = "DENY";
         h["Referrer-Policy"] = "no-referrer";
-        h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+        h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=(), usb=()";
+        var isAuthFrame = path.Equals(AuthRedirectPage, StringComparison.OrdinalIgnoreCase);
+        h.XFrameOptions = isAuthFrame ? "SAMEORIGIN" : "DENY";
+        // MSAL's redirect sign-in works with same-origin COOP; popups are not used.
         h["Cross-Origin-Opener-Policy"] = "same-origin";
-        if (!ctx.Request.Path.StartsWithSegments("/swagger", StringComparison.OrdinalIgnoreCase))
+
+        if (path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase) || path.StartsWithSegments("/health", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWithSegments("/openapi", StringComparison.OrdinalIgnoreCase))
+        {
             h.ContentSecurityPolicy = "default-src 'none'; frame-ancestors 'none'";
+            h.CacheControl = "no-store";
+        }
+        else if (!path.StartsWithSegments("/swagger", StringComparison.OrdinalIgnoreCase))
+        {
+            var login = signInOrigin is null ? "" : " " + signInOrigin;
+            h.ContentSecurityPolicy =
+                "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; " +
+                $"connect-src 'self'{login}; frame-src 'self'{login}; object-src 'none'; base-uri 'self'; form-action 'self'{login}; " +
+                $"frame-ancestors {(isAuthFrame ? "'self'" : "'none'")}";
+        }
         await next();
     });
 

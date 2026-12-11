@@ -84,7 +84,8 @@ public sealed record TicketSummaryDto(
 
 public sealed record CommentDto(int Id, PersonRef Author, bool AuthorIsStaff, string Body, bool IsInternal, DateTimeOffset CreatedAt);
 public sealed record ActivityDto(long Id, ActivityType Type, string Description, PersonRef? Actor, bool IsInternal, DateTimeOffset CreatedAt);
-public sealed record AttachmentDto(Guid Id, string FileName, string ContentType, long SizeBytes, PersonRef UploadedBy, bool IsInternal, DateTimeOffset CreatedAt);
+public sealed record AttachmentDto(Guid Id, string FileName, string ContentType, long SizeBytes, PersonRef UploadedBy, bool IsInternal,
+    DateTimeOffset CreatedAt, AttachmentScanStatus ScanStatus);
 public sealed record AssetRefDto(int Id, string ComputerName, string AssetTag, string? Model);
 
 public sealed record TicketDetailDto(
@@ -93,7 +94,7 @@ public sealed record TicketDetailDto(
     BusinessImpact BusinessImpact, int CategoryId, string Category, bool IsProductionRelated,
     int LocationId, string Location, int? DepartmentId, string? Department,
     string? ProductionLine, string? ComputerNameOrAssetTag, string? ContactInfo,
-    PersonRef Requester, string RequesterEmail, PersonRef? Assignee, string? ResolutionNotes,
+    PersonRef Requester, string RequesterEmail, string? RequesterPhone, string? RequesterJobTitle, PersonRef? Assignee, string? ResolutionNotes,
     DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, DateTimeOffset? FirstResponseAt, DateTimeOffset? ResolvedAt,
     DateTimeOffset? FirstResponseDueAt, DateTimeOffset? ResolutionDueAt, bool IsOverdue,
     bool CanReopen, string RowVersion, AssetRefDto? Asset,
@@ -115,8 +116,10 @@ public sealed class TicketQuery
     public DateTimeOffset? CreatedFrom { get; set; }
     public DateTimeOffset? CreatedTo { get; set; }
     public string? Q { get; set; }
-    /// <summary>updated (default), created, priority, due.</summary>
+    /// <summary>updated (default), created, priority, due, number, subject, requester, location, status, assignee.</summary>
     public string? Sort { get; set; }
+    /// <summary>asc or desc. Each sort has a natural default (newest first, most urgent first, A-Z).</summary>
+    public string? Dir { get; set; }
     /// <summary>1-based page number (default 1).</summary>
     public int? Page { get; set; }
     /// <summary>Items per page, 1-100 (default 25).</summary>
@@ -126,15 +129,61 @@ public sealed class TicketQuery
 public sealed record DashboardDto(
     int AssignedToMe, int Unassigned, int AllOpen, int Critical, int WaitingOnRequester,
     int Overdue, int ResolvedToday, int RecentlyUpdated,
-    IReadOnlyList<TicketSummaryDto> CriticalTickets, IReadOnlyList<WorkloadDto> Workload);
+    IReadOnlyList<TicketSummaryDto> CriticalTickets, IReadOnlyList<WorkloadDto> Workload, IReadOnlyList<RecentActivityDto> RecentActivity);
+
+/// <summary>Latest activity across all tickets, for the IT overview. Staff only, so internal entries may appear.</summary>
+public sealed record RecentActivityDto(long Id, int TicketNumber, string DisplayNumber, string Subject, ActivityType Type, string Description,
+    PersonRef? Actor, bool IsInternal, DateTimeOffset CreatedAt);
 
 public sealed record WorkloadDto(int TechnicianId, string Name, int Open, int Critical, int Overdue);
 
+// ---------- Profile, client configuration, saved views ----------
+public sealed class UpdateProfileRequest
+{
+    [StringLength(50)] public string? Phone { get; set; }
+    [Range(0, int.MaxValue)] public int? DepartmentId { get; set; }
+    [Range(0, int.MaxValue)] public int? LocationId { get; set; }
+}
+
+/// <summary>
+/// Public, non-secret settings the browser needs before sign-in. The SPA client id and tenant id identify the app;
+/// they are not credentials.
+/// </summary>
+public sealed record ClientConfigDto(string AuthMode, string Environment, EntraClientConfig? Entra);
+public sealed record EntraClientConfig(string TenantId, string ClientId, string ApiScope, string Authority);
+public sealed record DevAccountDto(string Email, string DisplayName, string Role, string RoleLabel, string? Department);
+
+public sealed class SavedViewRequest
+{
+    [Required, StringLength(80, MinimumLength = 1)] public string Name { get; set; } = "";
+    [Required, StringLength(1000)] public string Query { get; set; } = "";
+}
+
+public sealed record SavedViewDto(int Id, string Name, string Query, DateTimeOffset CreatedAt);
+
 // ---------- Admin ----------
+/// <param name="Role">Role assigned in this app.</param>
+/// <param name="DirectoryRole">Role Entra ID granted at the last sign-in (group or app role), if any. Must be revoked in Entra.</param>
+/// <param name="EffectiveRole">What the person can actually do, given the configured role source.</param>
 public sealed record UserDto(
     int Id, string Email, string DisplayName, string Role, string RoleLabel, bool IsActive,
     int? DepartmentId, string? Department, int? LocationId, string? Location,
-    DateTimeOffset CreatedAt, DateTimeOffset? LastSignInAt, bool LinkedToEntra);
+    DateTimeOffset CreatedAt, DateTimeOffset? LastSignInAt, bool LinkedToEntra,
+    string? DirectoryRole, string EffectiveRole, string EffectiveRoleLabel, string? Phone, string? JobTitle);
+
+public sealed record RoleDto(string Value, string Label, string Description, int ActiveUsers, IReadOnlyList<string> Permissions);
+
+public sealed record AdminSettingsDto(string RoleSource, bool RolesEditableInApp, string AuthMode, int ReopenWindowDays, string TimeZone,
+    long MaxAttachmentBytes, int MaxFilesPerTicket, string AttachmentScanning, bool NotificationsEnabled, bool SlaMonitorEnabled);
+
+public sealed class ImpactRuleRequest
+{
+    [Required, StringLength(150, MinimumLength = 3)] public string Label { get; set; } = "";
+    [Required, EnumDataType(typeof(TicketPriority))] public TicketPriority? Priority { get; set; }
+    [Range(0, 100000)] public int SortOrder { get; set; }
+}
+
+public sealed record ImpactRuleDto(BusinessImpact Impact, string Label, TicketPriority Priority, string PriorityLabel, int SortOrder);
 
 public sealed class CreateUserRequest
 {

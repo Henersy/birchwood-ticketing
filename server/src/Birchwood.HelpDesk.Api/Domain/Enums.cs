@@ -88,3 +88,19 @@ public enum AssetStatus
     Retired = 4,
     Lost = 5,
 }
+
+public enum AttachmentScanStatus
+{
+    /// <summary>No scanner is configured (development, or before IT chooses a product).</summary>
+    NotScanned = 0,
+    Clean = 1,
+}
+
+/// <summary>Where a person's role comes from. See RoleMappingOptions.RoleSource.</summary>
+public enum RoleSource
+{
+    /// <summary>The higher of the role assigned in this app and the role granted by Entra ID.</summary>
+    Combined = 0,
+    /// <summary>Only Entra ID (security groups or app roles) grants IT Staff/Administrator. Roles set in the app are ignored.</summary>
+    Directory = 1,
+}

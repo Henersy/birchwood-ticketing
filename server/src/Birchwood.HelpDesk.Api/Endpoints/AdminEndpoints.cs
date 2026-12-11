@@ -5,7 +5,9 @@ using Birchwood.HelpDesk.Api.Contracts;
 using Birchwood.HelpDesk.Api.Data;
 using Birchwood.HelpDesk.Api.Domain;
 using Birchwood.HelpDesk.Api.Infrastructure;
+using Birchwood.HelpDesk.Api.Services;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Birchwood.HelpDesk.Api.Endpoints;
 
@@ -18,7 +20,7 @@ public static class AdminEndpoints
             .RequireAuthorization(Policies.Administrator).RequireRateLimiting(RateLimitPolicies.Writes);
 
         // ---------- Users & roles ----------
-        g.MapGet("/users", async (HelpDeskDbContext db, string? q, string? role, bool? active, int page = 1, int pageSize = 50, CancellationToken ct = default) =>
+        g.MapGet("/users", async (HelpDeskDbContext db, IOptions<RoleMappingOptions> roles, string? q, string? role, bool? active, int page = 1, int pageSize = 50, CancellationToken ct = default) =>
         {
             var users = db.Users.AsNoTracking();
             var search = TextInput.Clean(q, 100);
@@ -33,11 +35,13 @@ public static class AdminEndpoints
             var total = await users.CountAsync(ct);
             var items = await users.Include(u => u.Department).Include(u => u.Location)
                 .OrderBy(u => u.DisplayName).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
-            return new PagedResult<UserDto>(items.Select(ToDto).ToList(), page, pageSize, total);
+            return new PagedResult<UserDto>(items.Select(u => ToDto(u, roles.Value)).ToList(), page, pageSize, total);
         });
 
-        g.MapPost("/users", async (CreateUserRequest r, HelpDeskDbContext db, TimeProvider clock, CancellationToken ct) =>
+        g.MapPost("/users", async (CreateUserRequest r, HelpDeskDbContext db, IOptions<RoleMappingOptions> roles, TimeProvider clock, CancellationToken ct) =>
         {
+            if (roles.Value.RoleSource == RoleSource.Directory && r.Role != AppRole.Requester)
+                throw AppProblemException.Conflict("Roles are managed in Microsoft Entra ID. Add the person to the IT Staff or Administrator group there.");
             var email = r.Email.Trim().ToLowerInvariant();
             if (await db.Users.AnyAsync(u => u.Email == email, ct)) throw AppProblemException.Conflict("Someone with that email already exists.");
             await CheckRefs(db, r.DepartmentId, r.LocationId, ct);
@@ -48,19 +52,29 @@ public static class AdminEndpoints
             };
             db.Users.Add(u);
             await db.SaveChangesAsync(ct);
-            return Results.Created($"/api/admin/users/{u.Id}", ToDto(await Reload(db, u.Id, ct)));
+            return Results.Created($"/api/admin/users/{u.Id}", ToDto(await Reload(db, u.Id, ct), roles.Value));
         }).Validate<CreateUserRequest>()
           .WithSummary("Pre-create a person by email (e.g. to make them IT Staff before their first sign-in). Linked to Entra ID on first sign-in.");
 
-        g.MapPut("/users/{id:int}", async (int id, UpdateUserRequest r, ClaimsPrincipal principal, HelpDeskDbContext db, TimeProvider clock, CancellationToken ct) =>
+        g.MapPut("/users/{id:int}", async (int id, UpdateUserRequest r, ClaimsPrincipal principal, HelpDeskDbContext db,
+            IOptions<RoleMappingOptions> roles, TimeProvider clock, CancellationToken ct) =>
         {
             var me = principal.ToCaller();
+            var opts = roles.Value;
             var u = await db.Users.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw AppProblemException.NotFound("User");
-            var activeAdmins = await db.Users.CountAsync(x => x.IsActive && x.RoleId == (int)AppRole.Administrator, ct);
-            var isLastAdmin = u.IsActive && u.RoleId == (int)AppRole.Administrator && activeAdmins <= 1;
+            // Counts people who are effectively Administrators, whichever way the role is granted.
+            var admin = AppRole.Administrator;
+            var activeAdmins = opts.RoleSource == RoleSource.Directory
+                ? await db.Users.CountAsync(x => x.IsActive && x.DirectoryRole == admin, ct)
+                : await db.Users.CountAsync(x => x.IsActive && (x.RoleId == (int)admin || x.DirectoryRole == admin), ct);
+            var isLastAdmin = u.IsActive && UserProvisioning.EffectiveRole(u, u.DirectoryRole, opts) == admin && activeAdmins <= 1;
 
             if (r.Role is { } role && (int)role != u.RoleId)
             {
+                if (opts.RoleSource == RoleSource.Directory)
+                    throw AppProblemException.Conflict("Roles are managed in Microsoft Entra ID. Change the person's group membership there.");
+                if (u.Id == me.Id && role < AppRole.Administrator)
+                    throw AppProblemException.BadRequest("You can't remove your own Administrator role. Ask another Administrator.");
                 if (isLastAdmin && role != AppRole.Administrator) throw AppProblemException.BadRequest("There must be at least one active Administrator.");
                 var wasStaff = u.RoleId >= (int)AppRole.ITStaff;
                 u.RoleId = (int)role;
@@ -80,9 +94,43 @@ public static class AdminEndpoints
             if (r.LocationId is { } l) { await CheckRefs(db, null, l == 0 ? null : l, ct); u.LocationId = l == 0 ? null : l; }
 
             await db.SaveChangesAsync(ct);
-            return ToDto(await Reload(db, u.Id, ct));
+            return ToDto(await Reload(db, u.Id, ct), opts);
         }).Validate<UpdateUserRequest>()
           .WithSummary("Change a person's role, active state, department or location. Roles granted by Entra groups apply on top of this.");
+
+        g.MapGet("/roles", async (HelpDeskDbContext db, IOptions<RoleMappingOptions> roles, CancellationToken ct) =>
+        {
+            var users = await db.Users.AsNoTracking().Where(u => u.IsActive).ToListAsync(ct);
+            var counts = users.GroupBy(u => UserProvisioning.EffectiveRole(u, u.DirectoryRole, roles.Value)).ToDictionary(x => x.Key, x => x.Count());
+            var descriptions = await db.Roles.AsNoTracking().ToDictionaryAsync(r => r.Id, r => r.Description ?? "", ct);
+            return Enum.GetValues<AppRole>().Select(r => new RoleDto(r.ToString(), TicketWorkflow.Label(r), descriptions.GetValueOrDefault((int)r, ""),
+                counts.GetValueOrDefault(r), AccountEndpoints.PermissionsFor(r))).ToList();
+        }).WithSummary("The three roles, what each can do, and how many active people effectively hold each.");
+
+        g.MapGet("/settings", (IOptions<RoleMappingOptions> roles, IOptions<HelpDeskOptions> helpDesk, IOptions<AttachmentOptions> attachments,
+            IOptions<NotificationOptions> notifications, IOptions<SlaMonitorOptions> sla, IConfiguration config) =>
+        {
+            var a = attachments.Value;
+            return new AdminSettingsDto(roles.Value.RoleSource.ToString(), roles.Value.RoleSource == RoleSource.Combined,
+                config["Authentication:Mode"] ?? AuthModes.EntraId, helpDesk.Value.ReopenWindowDays, helpDesk.Value.TimeZone,
+                a.MaxFileBytes, a.MaxFilesPerTicket, a.Scanner.Mode.ToString(), notifications.Value.Enabled, sla.Value.Enabled);
+        }).WithSummary("Read-only view of server configuration that affects behaviour. Changed in server configuration, not in the app.");
+
+        // ---------- Priority rules (business impact -> starting priority) ----------
+        g.MapGet("/impact-rules", async (HelpDeskDbContext db, CancellationToken ct) =>
+            (await db.ImpactPriorityRules.AsNoTracking().OrderBy(x => x.SortOrder).ToListAsync(ct)).Select(ToDto).ToList());
+
+        g.MapPut("/impact-rules/{impact}", async (string impact, ImpactRuleRequest r, HelpDeskDbContext db, CancellationToken ct) =>
+        {
+            if (!Enum.TryParse<BusinessImpact>(impact, true, out var i) || !Enum.IsDefined(i)) throw AppProblemException.NotFound("Rule");
+            var x = await db.ImpactPriorityRules.FirstAsync(e => e.Impact == i, ct);
+            x.Label = TextInput.Required(r.Label, 150, "Label");
+            x.Priority = r.Priority!.Value;
+            x.SortOrder = r.SortOrder;
+            await db.SaveChangesAsync(ct);
+            return ToDto(x);
+        }).Validate<ImpactRuleRequest>()
+          .WithSummary("Change the wording employees see for a business-impact choice and the priority it starts the ticket at.");
 
         // ---------- Reference data (deactivate instead of delete so history stays intact) ----------
         MapReference(g, "categories", db => db.TicketCategories,
@@ -190,8 +238,15 @@ public static class AdminEndpoints
     private static Task<User> Reload(HelpDeskDbContext db, int id, CancellationToken ct) =>
         db.Users.AsNoTracking().Include(u => u.Department).Include(u => u.Location).FirstAsync(u => u.Id == id, ct);
 
-    private static UserDto ToDto(User u) => new(u.Id, u.Email, u.DisplayName, ((AppRole)u.RoleId).ToString(), TicketWorkflow.Label((AppRole)u.RoleId),
-        u.IsActive, u.DepartmentId, u.Department?.Name, u.LocationId, u.Location?.Name, u.CreatedAt, u.LastSignInAt, u.EntraObjectId is not null);
+    private static UserDto ToDto(User u, RoleMappingOptions opts)
+    {
+        var effective = UserProvisioning.EffectiveRole(u, u.DirectoryRole, opts);
+        return new(u.Id, u.Email, u.DisplayName, ((AppRole)u.RoleId).ToString(), TicketWorkflow.Label((AppRole)u.RoleId),
+            u.IsActive, u.DepartmentId, u.Department?.Name, u.LocationId, u.Location?.Name, u.CreatedAt, u.LastSignInAt, u.EntraObjectId is not null,
+            u.DirectoryRole?.ToString(), effective.ToString(), TicketWorkflow.Label(effective), u.Phone, u.JobTitle);
+    }
+
+    private static ImpactRuleDto ToDto(ImpactPriorityRule r) => new(r.Impact, r.Label, r.Priority, TicketWorkflow.Label(r.Priority), r.SortOrder);
 
     private static SlaPolicyDto ToDto(SlaPolicy p) => new(p.Priority, TicketWorkflow.Label(p.Priority), p.Name, p.FirstResponseMinutes,
         p.ResolutionMinutes, p.WarningAtPercent, p.EscalateIfUnassignedMinutes, p.EscalationContact, p.NotifyImmediately);

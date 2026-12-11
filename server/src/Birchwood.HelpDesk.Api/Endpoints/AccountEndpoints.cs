@@ -9,15 +9,22 @@ namespace Birchwood.HelpDesk.Api.Endpoints;
 
 public static class AccountEndpoints
 {
+    /// <summary>Informational list for the UI. The server enforces each of these with authorization policies, not with this list.</summary>
+    public static string[] PermissionsFor(AppRole role)
+    {
+        var perms = new List<string> { "tickets.submit", "tickets.view.own", "tickets.reply", "attachments.upload", "tickets.reopen.own" };
+        if (role >= AppRole.ITStaff) perms.AddRange(["tickets.view.all", "tickets.assign", "tickets.update", "tickets.internal-notes", "tickets.resolve", "assets.view", "assets.edit"]);
+        if (role >= AppRole.Administrator) perms.AddRange(["users.manage", "roles.manage", "reference-data.manage", "sla.manage", "audit.view", "reports.view", "settings.manage"]);
+        return [.. perms];
+    }
+
     public static void MapAccountEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapGet("/api/me", async (ClaimsPrincipal principal, HelpDeskDbContext db, CancellationToken ct) =>
             {
                 var caller = principal.ToCaller();
                 var u = await db.Users.AsNoTracking().Include(x => x.Department).Include(x => x.Location).FirstAsync(x => x.Id == caller.Id, ct);
-                var perms = new List<string> { "tickets.submit", "tickets.view.own", "tickets.reply", "attachments.upload" };
-                if (caller.IsStaff) perms.AddRange(["tickets.view.all", "tickets.assign", "tickets.update", "tickets.internal-notes", "assets.view", "assets.edit"]);
-                if (caller.IsAdmin) perms.AddRange(["users.manage", "reference-data.manage", "sla.manage", "audit.view", "reports.view", "settings.manage"]);
+                var perms = PermissionsFor(caller.Role);
                 return new MeDto(u.Id, u.Email, u.DisplayName, caller.Role.ToString(), TicketWorkflow.Label(caller.Role),
                     u.DepartmentId, u.Department?.Name, u.LocationId, u.Location?.Name, u.JobTitle, u.Phone,
                     principal.FindFirstValue(HelpDeskClaims.AuthMode) ?? AuthModes.EntraId, [.. perms]);
@@ -38,14 +45,8 @@ public static class AccountEndpoints
                 var priorities = Enum.GetValues<TicketPriority>()
                     .Select(p => new OptionItem(p.ToString(), TicketWorkflow.Label(p), slas.GetValueOrDefault(p))).ToList();
                 var statuses = Enum.GetValues<TicketStatus>().Select(s => new OptionItem(s.ToString(), TicketWorkflow.Label(s))).ToList();
-                var impacts = new List<OptionItem>
-                {
-                    new(nameof(BusinessImpact.ProductionOrShippingStopped), "Production or shipping is stopped", "P1Critical"),
-                    new(nameof(BusinessImpact.SiteWideOutage), "Major outage affecting a whole site", "P1Critical"),
-                    new(nameof(BusinessImpact.MultipleEmployeesAffected), "Several people or a whole area can't work normally", "P2High"),
-                    new(nameof(BusinessImpact.SingleEmployeeAffected), "Only me (or one person) is affected", "P3Medium"),
-                    new(nameof(BusinessImpact.GeneralRequest), "General request or question, not urgent", "P4Low"),
-                };
+                var impacts = (await db.ImpactPriorityRules.AsNoTracking().OrderBy(r => r.SortOrder).ToListAsync(ct))
+                    .Select(r => new OptionItem(r.Impact.ToString(), r.Label, r.Priority.ToString())).ToList();
                 return new LookupsDto(categories, locations, departments, priorities, statuses, impacts);
             })
             .RequireAuthorization(Policies.Requester).WithTags("Account");

@@ -28,6 +28,11 @@ public class User : IAudited
     /// <summary>Role assigned in this application. The effective role may be higher if an Entra group or app role grants more.</summary>
     public int RoleId { get; set; } = (int)AppRole.Requester;
     public Role? Role { get; set; }
+    /// <summary>
+    /// Highest role granted by Microsoft Entra ID (security group or app role) at the person's most recent sign-in.
+    /// Shown to administrators so they can see when a role is managed in Entra and must be revoked there.
+    /// </summary>
+    public AppRole? DirectoryRole { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? LastSignInAt { get; set; }
@@ -156,6 +161,10 @@ public class Attachment : IAudited
     public long SizeBytes { get; set; }
     [MaxLength(64)] public required string Sha256 { get; set; }
     public bool IsInternal { get; set; }
+    /// <summary>Result of the malware scan done before the file was stored. Files a scanner rejects are never stored.</summary>
+    public AttachmentScanStatus ScanStatus { get; set; } = AttachmentScanStatus.NotScanned;
+    public DateTimeOffset? ScannedAt { get; set; }
+    [MaxLength(200)] public string? ScanDetail { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 }
 
@@ -220,6 +229,31 @@ public class Asset : IAudited
     [MaxLength(2000)] public string? Notes { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
+}
+
+/// <summary>
+/// Maps what the requester says about business impact to the starting priority. Editable by Administrators,
+/// so the company's own policy decides what "P1" means rather than the code.
+/// </summary>
+public class ImpactPriorityRule : IAudited
+{
+    public BusinessImpact Impact { get; set; }
+    /// <summary>Wording the employee sees on the ticket form.</summary>
+    [MaxLength(150)] public required string Label { get; set; }
+    public TicketPriority Priority { get; set; }
+    public int SortOrder { get; set; }
+}
+
+/// <summary>A technician's saved ticket-queue filter. Private to its owner.</summary>
+public class SavedView
+{
+    public int Id { get; set; }
+    public int OwnerId { get; set; }
+    public User? Owner { get; set; }
+    [MaxLength(80)] public required string Name { get; set; }
+    /// <summary>The queue's query string, e.g. "view=open&amp;priority=P1Critical". Validated against an allow-list of keys.</summary>
+    [MaxLength(1000)] public required string Query { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
 }
 
 /// <summary>Append-only record of every change and security event. Update/delete is blocked by a database trigger.</summary>

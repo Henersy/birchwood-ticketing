@@ -13,19 +13,20 @@ public sealed class NotificationService(HelpDeskDbContext db, IOptions<Notificat
 {
     private NotificationOptions Opts => options.Value;
 
-    public void TicketSubmitted(Ticket t, User requester)
+    /// <param name="notifyImmediately">From the ticket's SLA policy ("notify immediately"), e.g. P1 production stoppages.</param>
+    public void TicketSubmitted(Ticket t, User requester, bool notifyImmediately)
     {
         Email(NotificationEvent.TicketSubmitted, t, requester, $"We received your ticket {t.DisplayNumber}",
             $"Your ticket \"{t.Subject}\" was submitted with priority {TicketWorkflow.Label(t.Priority)}. IT will follow up.");
         EmailAddress(NotificationEvent.TicketSubmitted, t, Opts.ITTeamAddress, $"New ticket {t.DisplayNumber}: {t.Subject}",
             $"{requester.DisplayName} submitted a {TicketWorkflow.Label(t.Priority)} ticket.");
-        if (t.Priority == TicketPriority.P1Critical) CriticalIncident(t, requester.DisplayName);
+        if (notifyImmediately) CriticalIncident(t, requester.DisplayName);
     }
 
     public void CriticalIncident(Ticket t, string reportedBy)
     {
-        var subject = $"P1 CRITICAL {t.DisplayNumber}: {t.Subject}";
-        var body = $"Critical incident reported by {reportedBy}. Production or shipping may be stopped. Respond immediately.";
+        var subject = $"{TicketWorkflow.Label(t.Priority).ToUpperInvariant()} {t.DisplayNumber}: {t.Subject}";
+        var body = $"{TicketWorkflow.Label(t.Priority)} incident reported by {reportedBy} at {t.Location?.Name ?? "a Birchwood site"}. Respond immediately.";
         Add(NotificationEvent.CriticalIncident, NotificationChannel.Teams, t, null, Opts.CriticalIncidentTeamsChannel, subject, body);
         EmailAddress(NotificationEvent.CriticalIncident, t, Opts.ITTeamAddress, subject, body);
     }
