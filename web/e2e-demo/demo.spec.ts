@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 
+// Works against vite preview (default) or any static host serving the demo, e.g. a GitHub-Pages-like server (DEMO_BASE_URL).
+const ORIGIN = new URL(process.env.DEMO_BASE_URL ?? "http://localhost:4173/birchwood-ticketing/").origin + "/";
+
 test("the public demo is labelled, uses only fictional data and never calls an API", async ({ page }) => {
   const requests: string[] = [];
   const errors: string[] = [];
@@ -36,7 +39,7 @@ test("the public demo is labelled, uses only fictional data and never calls an A
   await page.getByRole("button", { name: "Submit ticket" }).click();
   await expect(page.getByRole("heading", { name: "Demo: scanner beeps but doesn't scan" })).toBeVisible();
 
-  const offsite = requests.filter((u) => !u.startsWith("http://localhost:4173/"));
+  const offsite = requests.filter((u) => !u.startsWith(ORIGIN));
   expect(offsite, "requests leaving the demo").toEqual([]);
   expect(requests.filter((u) => u.includes("/api/")), "API calls").toEqual([]);
   expect(errors).toEqual([]);
@@ -94,7 +97,7 @@ test("Phase 3 in the demo: incidents, service catalog and two-stage approvals al
   await page.goto(`./tickets/${n}`);
   await expect(page.getByText("Waiting for approval.")).toHaveCount(0);
 
-  expect(requests.filter((u) => !u.startsWith("http://localhost:4173/")), "requests leaving the demo").toEqual([]);
+  expect(requests.filter((u) => !u.startsWith(ORIGIN)), "requests leaving the demo").toEqual([]);
   expect(requests.filter((u) => u.includes("/api/") || u.includes("/hubs/")), "API or hub calls").toEqual([]);
   expect(errors).toEqual([]);
 });

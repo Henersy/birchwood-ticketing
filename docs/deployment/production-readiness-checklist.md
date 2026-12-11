@@ -18,6 +18,9 @@ tags: [deployment, checklist]
 - [x] Phase 1: backend, database, authorization, audit, attachments, SLA engine, backups
 - [x] Phase 2: both portals running on the API, responsive layouts tested in desktop, tablet and phone browser sizes (automated)
 - [ ] Phase 2 checked by hand on a real plant-floor PC, tablet and phone
+- [x] Phase 3: incidents, service catalog and approvals, real-time updates, SLA calendars, merging, export (automated tests in Chromium, Firefox, WebKit and Edge)
+- [ ] Demonstration defaults replaced: SLA targets, business hours and holidays, escalation rules, request types and approvers, managers
+- [ ] IIS WebSocket Protocol installed, and real-time updates confirmed through the company proxy
 - [ ] Real locations, departments and SLA targets entered by an Admin
 - [ ] Notifications (Phase 4) approved, or a manual process agreed in the meantime
 - [ ] Short user guide for employees and IT

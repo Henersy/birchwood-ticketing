@@ -12,6 +12,7 @@ tags: [deployment, iis]
 ## Server prerequisites
 
 - Windows Server 2022 or 2025, joined to the domain, with the IIS role (Web Server, plus Request Filtering and Logging).
+- **IIS WebSocket Protocol** feature (Server Manager → Web Server → Application Development → WebSocket Protocol), for real-time updates (Phase 3). Without it the app still works: pages fall back to polling every 20–60 seconds. If a reverse proxy or load balancer sits in front of IIS, it must allow WebSocket upgrades on `/hubs/helpdesk`. Use a single server (or sticky sessions) unless a SignalR backplane is added.
 - The **ASP.NET Core 10 Hosting Bundle** (installs the runtime and the IIS ASP.NET Core Module). Run `iisreset` after installing.
 - SQL Server 2022 (Standard, or Express if under 10 GB) on the same or a separate server.
 - A certificate for the site name. See [HTTPS and internal DNS](https-and-internal-dns.md).

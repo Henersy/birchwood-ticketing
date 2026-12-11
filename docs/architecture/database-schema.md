@@ -51,7 +51,7 @@ erDiagram
 | `Assets` | IT asset register | `ComputerName`, `AssetTag` (unique), `SerialNumber`, `Manufacturer`, `Model`, `AssignedUserId`, `LocationId`, `DepartmentId`, `OperatingSystem`, `WarrantyExpiresOn`, `DeployedOn`, `Status`, `Notes` |
 | `AuditLogs` | Append-only audit trail | `OccurredAt`, `ActorUserId`, `ActorName`, `Action` (Added/Modified/Deleted or events such as `AccessDenied`, `RoleChanged`, `AttachmentDownloaded`, `UserProvisioned`), `EntityType`, `EntityId`, `Details` (JSON old/new values), `IpAddress`, `CorrelationId` |
 
-Planned in later phases: `KnowledgeArticles` and revisions (Phase 7), saved filters (Phase 3), application settings (Phase 2/3).
+Planned in later phases: `KnowledgeArticles` and revisions (Phase 7).
 
 ## Rules enforced by the database
 
@@ -70,6 +70,27 @@ Planned in later phases: `KnowledgeArticles` and revisions (Phase 7), saved filt
 | `SavedViews` (`Id`, `OwnerId` → Users, `Name` ≤ 80, `Query` ≤ 1000, `CreatedAt`; unique `OwnerId+Name`) | A technician's saved queue filters. Private to the owner, at most 25 each, only allow-listed filter keys |
 
 The app's database login should be in the `helpdesk_app` role from `server/scripts/sql/app-permissions.sql`: read, insert and update on `dbo`, delete only on `SavedViews`, no changes to `AuditLogs` or the migration history, and no schema changes.
+
+## Added in Phase 3 (migration `Phase3TicketManagement`)
+
+| Table or change | Purpose |
+|---|---|
+| `Tickets.PublicUpdatedAt` | Last change the requester can see; internal notes don't touch it |
+| `Tickets.ParentTicketId`, `MergedIntoTicketId`, `IncidentId`, `EscalationLevel`, `CreatedById`, `RequestTypeId`, `RequestAnswers` (JSON), `ApprovalState`, SLA pause fields | Parent/child, merging, incident link, escalation, tickets logged on someone's behalf, service requests and approvals, paused SLA clocks |
+| `TicketLinks` | "Related" links between two tickets (IT-only) |
+| `Tags`, `TicketTags` | Free tags (IT-only) |
+| `TicketWatchers`, `FavoriteTickets`, `RecentTickets` | Who follows a ticket; each technician's starred and recently opened tickets |
+| `TicketTemplates`, `ReplyTemplates` | Starting points for tickets logged by IT, and saved replies (personal or shared by an Admin) |
+| `Incidents`, `IncidentLocations`, `IncidentUpdates` | Incident records, affected sites, timeline (each update internal or public) |
+| `ServiceRequestTypes`, `ApprovalStageDefinitions`, `TicketApprovals` | The service catalog (12 request types, fields as JSON), their approval stages, and each request's decisions |
+| `BusinessHoursSchedules`, `BusinessHoursDays`, `Holidays`, `Locations.ScheduleId` | SLA calendars per site |
+| `SlaPolicies.CalendarMode`, `PauseWhileWaitingOnRequester`, `PauseWhilePendingApproval` | How each priority's clock runs |
+| `EscalationRules`, `SlaEvents` | Configurable escalation thresholds and the SLA breach/escalation history |
+| `TechnicianSkills`, `Users.ManagerId`, `Users.Availability` | Inputs for assignment suggestions and "Manager approval" stages |
+| `UserNotifications` | The in-app notification centre (separate from the email/Teams outbox, which stays disabled) |
+| `AppSettings` | Key/value settings changed in the app (for now: automatic assignment, off by default) |
+
+All values seeded by this migration (schedules, holidays, escalation rule, request types and their approval stages) are **demonstration defaults**, labelled as such in the admin screens.
 
 ## Indexes for common queries
 

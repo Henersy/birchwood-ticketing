@@ -6,6 +6,51 @@ tags: [status, testing]
 
 # Test results
 
+## Phase 3 (11 Dec 2026)
+
+Final runs, on the code committed with this report. Local only: this session can't open `github.io`, so the live Pages site was checked with a static server that behaves like GitHub Pages, not on github.io itself.
+
+| Suite | Result |
+|---|---|
+| Backend integration tests (`dotnet test server`): the 109 Phase 1–2 tests plus 66 new | **175 passed**, 0 failed |
+| Browser tests, Chromium (`npx playwright test`): the 44 Phase 2 tests (layout tests now also cover the new pages) plus 13 new Phase 3 tests | **57 passed**, 0 failed, no retries |
+| Browser tests, Firefox, WebKit (Safari engine) and Microsoft Edge (`E2E_BROWSERS=1`, desktop suite in each, one retry allowed) | **132 passed**, **3 flaky** (passed on retry), 0 failed |
+| Persistence: API stopped and restarted, then `after-restart` project | **1 passed** |
+| Public demo (`playwright.demo.config.ts`), desktop and phone: the original test plus a new Phase 3 one (incidents, catalog, two-stage approval, no API or hub calls) | **4 passed** with `vite preview`; **4 passed** against a GitHub-Pages-like static server (deep links and refresh through `404.html`) |
+| Type check (`tsc -b`), `npm audit` (production and all) | Pass, 0 vulnerabilities |
+
+The 3 flaky cross-browser results, first attempt: WebKit "internal error" while navigating to `/submit` (duplicate-detection test); Firefox test timeout in the attachment test's sign-in; Edge queue search showing 1 of 3 rows before the search had settled. None reproduced on retry or in Chromium. Listed in [known issues](known-issues-and-remaining-work.md).
+
+### Phase 3 browser tests (`web/e2e/phase3.spec.ts`), several fictional people in separate sessions
+
+| Test | What it proves |
+|---|---|
+| Real-time reply | An employee's reply appears in the technician's open ticket within 8 s (polling is 2 min while live), and an assignment appears on the employee's page |
+| Polling fallback | With the hub blocked, the desk shows "polling" and keeps working |
+| Duplicate detection | Dana sees her own similar ticket; Chris, typing the same words, never sees it (screen and API) |
+| Incident | Technician declares a major incident from a ticket and links a second employee's ticket; that employee sees only the public summary, no link, not the other ticket; incident API is 403 for employees |
+| Merge | UI merge closes the duplicate and points it to the kept ticket; history kept; different requesters without confirmation get 409 |
+| Two-stage approval | Pending request can't be worked on (400); a technician or the requester can't decide (404); manager approves in their session; repeat decision 409; admin approves stage 2; IT can then start |
+| Rejection | Reject needs a comment; employee sees the rejection; ticket closes |
+| CSV export | Downloaded CSV has the ticket, not the internal note; `=HYPERLINK(…)` becomes `'=HYPERLINK(…)`; employee 403, anonymous 401 |
+| Notification centre | Assignment raises the unread count; clicking opens the ticket |
+| Keyboard shortcuts | `g u`, `g i`, `?` work; typing in a field doesn't trigger them |
+| Workspace | Tags, watch, favourite, suggestions (which never assign); employee API response has no tags or watchers |
+| Administration | SLA, business hours, escalation and request types show "Demonstration defaults"; technicians get 403 on those APIs; auto-assign off |
+| Public timestamp | An internal note doesn't change the employee's `updatedAt`; IT's does change |
+
+### Phase 3 backend tests (new classes or additions)
+
+`Phase3TicketTests` (46: links, parent/child, merge rules and disclosure, watchers, tags, favourites, templates, bulk changes, escalation, export and formula escaping, advanced filters, on-behalf creation, people search, requester-only filter refusal), `IncidentAndApprovalTests` (7), `SlaCalendarTests` (5: business hours, holidays, continuous P1, pauses), `SlaMonitorTests` (2), `RealtimeTests` (4: only allowed people get events, anonymous and deactivated users refused, browser-style token on the hub accepted but not on the API), `RolePrecedenceTests` (3: `MaxLocalRole`), `ConfigurablePolicyTests` (1), `AttachmentScanTests` (3), `DatabasePermissionTests` (14 cases: the app's SQL role can't change history or schema).
+
+### Bugs found by Phase 3 testing, all fixed
+
+| Bug | Fix |
+|---|---|
+| Real-time never connected in the browser: SignalR sends the credential as `Authorization: Bearer` on its first request, which development sign-in ignored, so every page silently polled | Development sign-in accepts it on the hub path only; new backend test proves the hub accepts it and the API doesn't |
+| If the SignalR script failed to load (page navigating away, offline) the error was unhandled | Caught; the page falls back to polling |
+| Duplicate suggestions labelled the employee's own ticket "IT is already working on this", and the IT merge shortcut never showed (kind `ticket` vs `Ticket`) | Client types match the server |
+
 ## Phase 2 (11 Dec 2026)
 
 Final run, all on the same code that is committed:

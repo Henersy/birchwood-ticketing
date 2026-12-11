@@ -87,9 +87,24 @@ Internal comments, internal activity entries and IT-only attachments are removed
 - **Files:** an employee asking for an IT-only file by its id gets 404 (end-to-end test).
 - **The screen:** the employee's page and raw API response for the same ticket contain neither the note nor the internal file (end-to-end test).
 
-CSV export isn't built yet (Phase 3/6). When it is, it must reuse the same query.
+**CSV export** (Phase 3) is IT-only and reuses the same list query; it contains ticket fields only, never conversations, internal notes or files, and neutralises spreadsheet formulas.
 
-Known minor leak: adding an internal note updates the ticket's "last updated" time, which the employee can see. It reveals that IT did something, but not what.
+The "last updated" leak from Phase 2 is fixed: employees see `PublicUpdatedAt`, which internal notes and IT-only changes don't move (tested end to end).
+
+## Phase 3 boundaries
+
+| Area | Rule (enforced on the server, covered by tests) |
+|---|---|
+| New endpoints | Every route has an explicit policy: requester routes check ownership; `/api/tickets/{n}/…` IT actions, incidents, export, people search, templates and technicians need IT Staff; settings, schedules, escalation rules and request types need Administrator |
+| Related, parent, merged tickets | IT-only. A requester's view of a merged ticket gets a neutral message, not the other ticket's number or requester |
+| Duplicate suggestions | A requester only gets their own open tickets and active incident titles; IT gets everything |
+| Incidents | Incident pages are IT-only. On their own ticket an employee sees the title, status, ETA and public updates only |
+| Approvals | Only the assigned approver can decide (others get 404); a decision can't be repeated (409); rejecting needs a comment; the requester can't approve their own request; a pending request can't be worked on, merged or resolved |
+| Real-time hub | Requires sign-in (Entra token or, in development only, the dev user on the hub path). Messages carry numbers only; ticket groups are joined after the same visibility check as the REST API |
+| Tags, watchers, favourites, assignment history, SLA history | IT-only fields; removed from requester responses |
+| Automation | Auto-assign is off until an Admin turns it on (audited). Nothing in the app changes accounts, groups, devices, mailboxes or production equipment |
+
+Known limit: a deactivated user's open real-time connection isn't closed at once. It only ever receives ticket numbers, and every REST call they then make is refused, so no data leaks; the connection ends at its next reconnect.
 
 ## Web app (Phase 2)
 

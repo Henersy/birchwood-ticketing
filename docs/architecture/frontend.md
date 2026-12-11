@@ -47,6 +47,7 @@ Screens only call the `HelpDeskApi` interface. The demo build swaps in `DemoApi`
 ## Keeping data fresh, and concurrent edits
 
 - `useAsync(load, deps, pollMs)` refreshes while the tab is visible (every 30 s for queues and the dashboard, 20 s for an open ticket) and again when the tab becomes visible. Errors during a background refresh keep the last good data.
+- **Real-time (Phase 3).** `lib/realtime.tsx` (`RealtimeProvider`) loads `@microsoft/signalr` on demand and connects to `/hubs/helpdesk` with the same credential as the API (Entra token, or the development user). `useLive(events, reload)` reloads a screen within about half a second of a matching event and returns the polling interval to use: 2 minutes while connected, the normal 20–60 s when not. `useWatchTicket(n)` subscribes to one ticket. The top bar shows the connection state (Live / Updating every few seconds). The demo never connects.
 - **The ticket workspace never overwrites silently.** Edits are a local draft based on the ticket's `rowVersion`.
   - If a background refresh brings a newer version while there are no edits, the screen updates.
   - If there are edits, a warning banner appears instead and the edits are kept.
@@ -85,6 +86,14 @@ Screens only call the `HelpDeskApi` interface. The demo build swaps in `DemoApi`
 | Sign-in | Fictional picker, labeled "Demonstration" | Entra ID |
 | People | `*@birchwood-demo.test` only (tested) | Company accounts |
 
-The demo is not deployed yet: `main` and GitHub Pages are unchanged until you approve.
+The demo is built with `npm run build:demo` and published on the `gh-pages` branch (Phase 3); `main` is not used for it. `404.html` is a copy of `index.html`, so deep links and page refreshes work on GitHub Pages (tested with a static server that behaves like Pages).
+
+## Phase 3 screens and components
+
+- **IT Desk:** Incidents (list, declare, detail with timeline, linked tickets, root cause and review), Approvals, Favourites, Watching, "New ticket" (log for an employee, with templates), availability picker, notification bell, keyboard shortcuts (`?` lists them).
+- **Ticket workspace panels** (`desk/WorkspacePanels.tsx`): related/parent/child tickets, tags, watchers, SLA with pause state and history, assignment suggestions, possible duplicates, merge and escalate dialogs, incident strip, request answers and approvals. Saved replies in the composer.
+- **Queue:** more filters (tag, incident, SLA state, approval, production line, updated dates), bulk status/priority/category change, CSV export, team saved views.
+- **Employee portal:** "Request something" (service catalog and request forms), Approvals (for managers), duplicate hints while writing a ticket, incident strip and approval progress on their tickets. No technician features.
+- **Administration:** Business hours, Escalation, Request types (approval steps), Templates, Automation, plus manager and skills on each user. Every policy screen carries a "Demonstration defaults" banner.
 
 Related: [Architecture overview](architecture-overview.md), [Security model](security-model.md), [API overview](api-overview.md), [Decisions](decisions.md)
