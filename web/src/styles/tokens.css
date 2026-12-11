@@ -1,0 +1,106 @@
+/* Design tokens. Birchwood red is the only accent; everything else is neutral so status colours stay meaningful. */
+:root {
+  --brand: #c4161c;
+  --brand-hover: #a51217;
+  --brand-active: #8f0f14;
+  --brand-subtle: #fdf0f0;
+  --brand-border: #f3c4c6;
+  --brand-tan: #a8946a;
+
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --surface-2: #f9fafb;
+  --surface-hover: #f2f4f7;
+  --border: #e2e5ea;
+  --border-strong: #cdd2d9;
+  --text: #1c2026;
+  --text-2: #4b5360;
+  --text-3: #6b7380;
+  --focus: #2563eb;
+
+  /* Status and priority (text / background / border) */
+  --open-fg: #1d4ed8;     --open-bg: #eef3fe;     --open-bd: #c9d8fb;
+  --progress-fg: #6d28d9; --progress-bg: #f3effd; --progress-bd: #ddd0f8;
+  --waiting-fg: #a15c07;  --waiting-bg: #fdf6e7;  --waiting-bd: #f3dcaa;
+  --resolved-fg: #15803d; --resolved-bg: #ecf8f0; --resolved-bd: #bfe5cc;
+  --closed-fg: #4b5360;   --closed-bg: #f1f2f4;   --closed-bd: #dcdfe4;
+  --p1-fg: #ffffff;       --p1-bg: #c4161c;
+  --p2-fg: #b54708;       --p2-bg: #fef3e8;       --p2-bd: #f8d4ae;
+  --p3-fg: #1d4ed8;       --p3-bg: #eef3fe;       --p3-bd: #c9d8fb;
+  --p4-fg: #4b5360;       --p4-bg: #f1f2f4;       --p4-bd: #dcdfe4;
+  --danger: #b42318;
+  --danger-bg: #fef3f2;
+  --success: #15803d;
+  --success-bg: #ecf8f0;
+  --warning: #a15c07;
+  --warning-bg: #fdf6e7;
+
+  /* Internal notes: amber, deliberately unlike anything an employee sees. */
+  --internal-bg: #fff8e6;
+  --internal-border: #e8b931;
+  --internal-fg: #7a4d00;
+
+  --radius-sm: 4px;
+  --radius: 6px;
+  --radius-lg: 8px;
+  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06);
+  --shadow: 0 4px 12px rgba(16, 24, 40, 0.08), 0 1px 3px rgba(16, 24, 40, 0.06);
+  --shadow-lg: 0 16px 40px rgba(16, 24, 40, 0.18);
+
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Cascadia Mono", Consolas, "SF Mono", Menlo, monospace;
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs: 14px;
+  --fs-md: 15px;
+  --fs-lg: 17px;
+  --fs-xl: 20px;
+
+  --sidebar-w: 236px;
+  --topbar-h: 56px;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --brand: #e5484d;
+  --brand-hover: #f2555a;
+  --brand-active: #ff6b70;
+  --brand-subtle: #2c1517;
+  --brand-border: #5c2427;
+
+  --bg: #111317;
+  --surface: #181b20;
+  --surface-2: #1d2026;
+  --surface-hover: #23272e;
+  --border: #2b3038;
+  --border-strong: #3a414b;
+  --text: #e8eaed;
+  --text-2: #b4bac3;
+  --text-3: #8b929c;
+  --focus: #6ea0ff;
+
+  --open-fg: #8fb4ff;     --open-bg: #172340;     --open-bd: #263a66;
+  --progress-fg: #c4a8ff; --progress-bg: #241a3d; --progress-bd: #3b2c63;
+  --waiting-fg: #f2c46d;  --waiting-bg: #2e2413;  --waiting-bd: #4d3b17;
+  --resolved-fg: #6fd391; --resolved-bg: #132a1d; --resolved-bd: #1f4630;
+  --closed-fg: #b4bac3;   --closed-bg: #23272e;   --closed-bd: #343a43;
+  --p1-fg: #ffffff;       --p1-bg: #d1343a;
+  --p2-fg: #f5a65b;       --p2-bg: #2e1f12;       --p2-bd: #50341a;
+  --p3-fg: #8fb4ff;       --p3-bg: #172340;       --p3-bd: #263a66;
+  --p4-fg: #b4bac3;       --p4-bg: #23272e;       --p4-bd: #343a43;
+  --danger: #ff7a70;
+  --danger-bg: #2e1513;
+  --success: #6fd391;
+  --success-bg: #132a1d;
+  --warning: #f2c46d;
+  --warning-bg: #2e2413;
+
+  --internal-bg: #2b2310;
+  --internal-border: #a37b12;
+  --internal-fg: #f2c46d;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.6);
+  color-scheme: dark;
+}

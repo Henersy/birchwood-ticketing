@@ -1,0 +1,25 @@
+import { defineConfig, devices } from "@playwright/test";
+
+// End-to-end tests against the real ASP.NET Core API + SQL Server in Development mode (fictional accounts).
+// Start the API first (see docs/testing/e2e.md); the API serves the built web app from wwwroot.
+export default defineConfig({
+  testDir: "./e2e",
+  timeout: 60_000,
+  expect: { timeout: 10_000 },
+  fullyParallel: false,
+  workers: 1,
+  retries: 0,
+  reporter: [["list"], ["json", { outputFile: "test-results/e2e-results.json" }]],
+  use: {
+    baseURL: process.env.E2E_BASE_URL ?? "http://localhost:5114",
+    trace: "off",
+    screenshot: "only-on-failure",
+  },
+  projects: [
+    { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } }, testIgnore: /restart\.spec/ },
+    { name: "tablet", use: { ...devices["Desktop Chrome"], viewport: { width: 820, height: 1180 }, hasTouch: true }, testMatch: /layout\.spec/ },
+    { name: "mobile", use: { ...devices["Pixel 7"] }, testMatch: /layout\.spec/ },
+    // Only after the API has been restarted: E2E_AFTER_RESTART=1 npx playwright test --project=after-restart
+    ...(process.env.E2E_AFTER_RESTART ? [{ name: "after-restart", use: { ...devices["Desktop Chrome"] }, testMatch: /restart\.spec/ }] : []),
+  ],
+});
