@@ -1,0 +1,22 @@
+---
+title: Roadmap
+date: 2026-12-11
+tags: [roadmap]
+---
+
+# Roadmap
+
+Each phase ends with a report: implemented, tested, incomplete, needs company approval. Anything that touches company infrastructure, Microsoft 365, production servers, paid services or credentials waits for approval.
+
+| Phase | Scope | Status |
+|---|---|---|
+| 1 | Central backend (ASP.NET Core 10, EF Core, SQL Server), database for all entities, Entra-ready authentication, server-side authorization, audit trail, attachments, SLA engine, notification outbox, backups, deployment docs | **Done**: [Phase 1 report](../status/phase-1-report.md) |
+| 2 | Rebuild both portals on the API: employee portal (submit, my open/resolved tickets, search, timeline, uploads, reopen, auto-filled profile), IT Desk (dashboard, filters, assign, bulk assign, internal notes, resolution notes), admin screens (people/roles, locations, departments, categories, SLA, audit). Responsive layout. Development sign-in picker; MSAL.js wiring for Entra ID. GitHub Pages demo switched to a built-in fictional data mode | Next |
+| 3 | IT power features: saved filters, related tickets, duplicate detection, CSV export, auto-refresh (polling first, real-time later if needed), critical-incident banner | Planned |
+| 4 | Notifications through Microsoft Graph (email) and Teams (Workflows webhook), shared IT mailbox to ticket, SLA reminders | **Needs approval** (M365 permissions) |
+| 5 | Asset management screens; optional read-only sync from Active Directory, Entra ID and Intune | Sync **needs approval** |
+| 6 | Reporting: volume over time, first-response and resolution times, by site/category/technician, SLA compliance, recurring issues, production incidents, backlog; CSV export | Planned |
+| 7 | Knowledge base: searchable articles, categories, draft/published, employee-facing vs IT-only, linked to tickets, revision history | Planned |
+| 8 | Pilot on company infrastructure: Windows Server + IIS, SQL Server, Entra ID registration, HTTPS, DNS | **Needs approval** |
+
+Related: [Audit of version 1](audit-of-version-1.md), [Known issues and remaining work](../status/known-issues-and-remaining-work.md)

@@ -1,0 +1,38 @@
+---
+title: Production readiness checklist
+date: 2026-12-11
+tags: [deployment, checklist]
+---
+
+# Production readiness checklist
+
+## Approvals
+
+- [ ] IT management approves the project and the pilot plan
+- [ ] Server, SQL Server and certificate resources approved
+- [ ] Microsoft 365 admin approves the Entra app registrations (and later the Graph permissions)
+- [ ] Data retention for tickets, attachments and the audit log agreed
+
+## Product
+
+- [x] Phase 1: backend, database, authorization, audit, attachments, SLA engine, backups
+- [ ] Phase 2: both portals running on the API, responsive, tested on a plant-floor PC, a tablet and a phone
+- [ ] Real locations, departments and SLA targets entered by an Admin
+- [ ] Notifications (Phase 4) approved, or a manual process agreed in the meantime
+- [ ] Short user guide for employees and IT
+
+## Operations
+
+- [ ] IIS site, HTTPS and DNS working (see [IIS deployment](iis-deployment.md), [HTTPS and internal DNS](https-and-internal-dns.md))
+- [ ] Nightly backups running and one test restore done (see [Backup and restore](backup-and-restore.md))
+- [ ] `/health` monitored
+- [ ] Release and rollback rehearsed once (see [Deployment and rollback](deployment-and-rollback.md))
+- [ ] Support path when the help desk itself is down (phone or Teams)
+
+## Pilot
+
+- [ ] One location and one department for 2–4 weeks
+- [ ] Feedback collected and fixed
+- [ ] Company-wide rollout announced
+
+Related: [Security checklist](security-checklist.md), [Roadmap](../project/roadmap.md)

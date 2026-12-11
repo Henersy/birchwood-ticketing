@@ -1,5 +1,9 @@
 # Birchwood Foods IT Help Desk
 
+> [!NOTE]
+> **Version 2 is in progress.** A central backend (ASP.NET Core 10, SQL Server, Microsoft Entra ID sign-in, server-side permissions, audit trail) lives in [`server/`](server/), with documentation in [`docs/`](docs/README.md). Start with the [Phase 1 report](docs/status/phase-1-report.md).
+> The pages described below are **version 1**: a browser-only demo that uses fictional data only. Never enter real company information into the public demo site.
+
 A lightweight IT ticketing system with two pages:
 
 | Page | Who it's for | What they can do |
