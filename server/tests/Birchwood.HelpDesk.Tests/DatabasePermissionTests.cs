@@ -1,7 +1,9 @@
+#pragma warning disable CA1861 // test data arrays
 using System.Net;
 using Birchwood.HelpDesk.Api.Contracts;
 using Birchwood.HelpDesk.Tests.Infrastructure;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace Birchwood.HelpDesk.Tests;
@@ -97,6 +99,59 @@ public sealed class DatabasePermissionTests : IAsyncLifetime
         {
             name = "P4 Low", firstResponseMinutes = 1440, resolutionMinutes = 14400, warningAtPercent = 80,
         }))).StatusCode);
+    }
+
+    [Fact]
+    public async Task Phase3_features_run_under_the_restricted_account()
+    {
+        await using var app = new TestApp(new()
+        {
+            ["ConnectionStrings:HelpDesk"] = AppConnectionString,
+            ["Database:SeedFictionalData"] = "false",
+            ["Database:SkipMigrationsForTests"] = "true",
+        }, databaseName: _owner.DatabaseName) { KeepDatabase = true };
+        var dana = app.As(People.Dana);
+        var jordan = app.As(People.Jordan);
+        var admin = app.As(People.Admin);
+
+        var a = await Tickets.CreateAsync(dana);
+        var b = await Tickets.CreateAsync(dana);
+        (await jordan.PostJsonAsync($"/api/tickets/{a.Number}/links", new { relatedNumber = b.Number })).EnsureSuccessStatusCode();
+        Assert.True((await jordan.DeleteAsync($"/api/tickets/{a.Number}/links/{b.Number}")).IsSuccessStatusCode);       // DELETE on links
+        (await jordan.PutAsync($"/api/tickets/{a.Number}/tags", Json(new { tags = new[] { "zebra" } }))).EnsureSuccessStatusCode();
+        (await jordan.PutAsync($"/api/tickets/{a.Number}/tags", Json(new { tags = Array.Empty<string>() }))).EnsureSuccessStatusCode();
+        (await jordan.PutAsync($"/api/tickets/{a.Number}/favorite", null)).EnsureSuccessStatusCode();
+        Assert.True((await jordan.DeleteAsync($"/api/tickets/{a.Number}/favorite")).IsSuccessStatusCode);
+        (await jordan.PostJsonAsync($"/api/tickets/{b.Number}/merge", new { targetNumber = a.Number })).EnsureSuccessStatusCode();
+        var inc = await (await jordan.PostJsonAsync("/api/incidents", new { title = "ERP down", description = "Order entry failing", ticketNumbers = new[] { a.Number } }))
+            .ReadAsync<IncidentDetailDto>();                                                                    // incident sequence
+        Assert.StartsWith("INC-", inc.Summary.DisplayNumber, StringComparison.Ordinal);
+        var types = await (await admin.GetAsync("/api/admin/request-types")).ReadAsync<List<RequestTypeAdminDto>>();
+        var folder = types.Single(t => t.Item.Key == "shared-folder");
+        var req = await (await dana.PostJsonAsync("/api/catalog/requests", new
+        {
+            requestTypeId = folder.Item.Id, locationId = 1,
+            answers = new Dictionary<string, string?> { ["folder"] = "Schedules", ["access"] = "Read only", ["reason"] = "Line plans" },
+        })).ReadAsync<TicketDetailDto>();
+        Assert.Equal("Pending", req.Extras.Request!.ApprovalState.ToString());
+        // Replacing approval stages deletes the old stage definitions.
+        (await admin.PutAsync($"/api/admin/request-types/{folder.Item.Id}", Json(new
+        {
+            name = folder.Item.Name, description = folder.Item.Description, categoryId = folder.Item.CategoryId, isActive = true,
+            fields = folder.Item.Fields, stages = new[] { new { name = "IT approval", approverKind = "AnyAdministrator" } },
+        }))).EnsureSuccessStatusCode();
+        var schedule = await (await admin.PostJsonAsync("/api/admin/schedules", new
+        {
+            name = "Two shifts", timeZone = "UTC", days = new[] { new { dayOfWeek = 1, startMinute = 300, endMinute = 1380 } },
+        })).ReadAsync<ScheduleDto>();
+        var holiday = await (await admin.PostJsonAsync($"/api/admin/schedules/{schedule.Id}/holidays", new { date = "2026-12-25", name = "Christmas" })).ReadAsync<HolidayDto>();
+        Assert.True((await admin.DeleteAsync($"/api/admin/holidays/{holiday.Id}")).IsSuccessStatusCode);
+        (await admin.PutAsync("/api/admin/app-settings", Json(new { autoAssign = false }))).EnsureSuccessStatusCode();
+        (await jordan.PutAsync("/api/me/availability", Json(new { availability = "Busy" }))).EnsureSuccessStatusCode();
+        Assert.NotNull((await (await dana.GetAsync("/api/notifications")).ReadAsync<NotificationPageDto>()).Items);
+        (await dana.PostAsync("/api/notifications/read-all", null)).EnsureSuccessStatusCode();
+        await using (var scope = app.Services.CreateAsyncScope())
+            await Birchwood.HelpDesk.Api.Services.SlaMonitor.RunOnceAsync(scope.ServiceProvider, CancellationToken.None);
     }
 
     private static StringContent Json(object o) =>

@@ -12,7 +12,9 @@
   Migrations are applied by a separate, more privileged deployment account (see docs/deployment/deployment-and-rollback.md).
 
   What this role can and cannot do:
-    - SELECT, INSERT, UPDATE on application tables; DELETE only on SavedViews (nothing else is ever deleted by the app).
+    - SELECT, INSERT, UPDATE on application tables. DELETE only on link and preference tables (saved views, watchers, tags on tickets,
+      related-ticket links, favourites, recently viewed, holidays, business-hours days, technician skills, incident sites, personal
+      reply templates). Tickets, comments, incidents, approvals, users and history are never deleted by the app.
     - AuditLogs: SELECT and INSERT only. UPDATE and DELETE are denied here AND blocked by trigger TR_AuditLogs_AppendOnly.
     - No ALTER/CONTROL anywhere, so it cannot TRUNCATE tables, disable or drop the audit trigger, or change the schema.
     - UPDATE on the ticket-number sequence (NEXT VALUE FOR needs it) comes from the schema-level grant.
@@ -24,6 +26,17 @@ IF DATABASE_PRINCIPAL_ID(N'helpdesk_app') IS NULL
 
 GRANT SELECT, INSERT, UPDATE ON SCHEMA::dbo TO helpdesk_app;
 GRANT DELETE ON OBJECT::dbo.SavedViews TO helpdesk_app;
+GRANT DELETE ON OBJECT::dbo.TicketWatchers TO helpdesk_app;
+GRANT DELETE ON OBJECT::dbo.TicketTags TO helpdesk_app;
+GRANT DELETE ON OBJECT::dbo.TicketLinks TO helpdesk_app;
+GRANT DELETE ON OBJECT::dbo.FavoriteTickets TO helpdesk_app;
+GRANT DELETE ON OBJECT::dbo.RecentTickets TO helpdesk_app;
+GRANT DELETE ON OBJECT::dbo.Holidays TO helpdesk_app;
+GRANT DELETE ON OBJECT::dbo.BusinessHoursDays TO helpdesk_app;
+GRANT DELETE ON OBJECT::dbo.TechnicianSkills TO helpdesk_app;
+GRANT DELETE ON OBJECT::dbo.IncidentLocations TO helpdesk_app;
+GRANT DELETE ON OBJECT::dbo.ReplyTemplates TO helpdesk_app;
+GRANT DELETE ON OBJECT::dbo.ApprovalStageDefinitions TO helpdesk_app;
 
 -- Audit trail: append-only for the application.
 -- (Not DENY CONTROL: CONTROL implies every permission, so denying it would also block SELECT and INSERT.)

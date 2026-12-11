@@ -128,9 +128,11 @@ public static class WebSetup
         else if (!path.StartsWithSegments("/swagger", StringComparison.OrdinalIgnoreCase))
         {
             var login = signInOrigin is null ? "" : " " + signInOrigin;
+            // Real-time updates use a WebSocket to this same site. Older Safari doesn't treat 'self' as covering wss://, so name it.
+            var socket = ctx.Request.Host.HasValue ? $" {(ctx.Request.IsHttps ? "wss" : "ws")}://{ctx.Request.Host.Value}" : "";
             h.ContentSecurityPolicy =
                 "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; " +
-                $"connect-src 'self'{login}; frame-src 'self'{login}; object-src 'none'; base-uri 'self'; form-action 'self'{login}; " +
+                $"connect-src 'self'{socket}{login}; frame-src 'self'{login}; object-src 'none'; base-uri 'self'; form-action 'self'{login}; " +
                 $"frame-ancestors {(isAuthFrame ? "'self'" : "'none'")}";
         }
         await next();

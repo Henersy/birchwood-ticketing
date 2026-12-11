@@ -28,6 +28,11 @@ public sealed class RoleMappingOptions
     /// and the app's own role setting is ignored.
     /// </summary>
     public RoleSource RoleSource { get; set; } = RoleSource.Combined;
+    /// <summary>
+    /// Highest role an Administrator may grant inside the app (Combined mode). Set to ITStaff once Entra groups are in use,
+    /// so Administrator rights can only come from the directory and a local change can never go beyond what Entra allows.
+    /// </summary>
+    public AppRole MaxLocalRole { get; set; } = AppRole.Administrator;
     /// <summary>Set from AzureAd:TenantId in Entra ID mode. Tokens from any other tenant are refused.</summary>
     internal Guid? RequiredTenantId { get; set; }
 }
@@ -177,8 +182,23 @@ public sealed partial class UserProvisioning(
     /// <summary>Effective role: see <see cref="RoleMappingOptions.RoleSource"/>. Never lower than Requester.</summary>
     internal static AppRole EffectiveRole(User user, AppRole? directoryRole, RoleMappingOptions opts)
     {
-        var app = opts.RoleSource == RoleSource.Directory ? AppRole.Requester : (AppRole)user.RoleId;
+        var app = opts.RoleSource == RoleSource.Directory ? AppRole.Requester : LocalRole(user, opts);
         return directoryRole is { } d && d > app ? d : app;
+    }
+
+    /// <summary>The in-app role, capped at <see cref="RoleMappingOptions.MaxLocalRole"/>.</summary>
+    internal static AppRole LocalRole(User user, RoleMappingOptions opts) =>
+        (AppRole)Math.Min(user.RoleId, (int)opts.MaxLocalRole);
+
+    /// <summary>
+    /// People who are effectively IT Staff or Administrators, as a database query. Uses exactly the same rules as
+    /// <see cref="EffectiveRole(User, AppRole?, RoleMappingOptions)"/> (the directory role is the one seen at the last sign-in),
+    /// so a role set in the app can't make someone assignable when Entra manages roles.
+    /// </summary>
+    public static IQueryable<User> WhereStaff(IQueryable<User> users, RoleMappingOptions opts, AppRole minimum = AppRole.ITStaff)
+    {
+        var localCountsFrom = opts.RoleSource == RoleSource.Directory || opts.MaxLocalRole < minimum ? int.MaxValue : (int)minimum;
+        return users.Where(u => u.RoleId >= localCountsFrom || u.DirectoryRole >= minimum);
     }
 
     public const string TenantIdClaim = "http://schemas.microsoft.com/identity/claims/tenantid";

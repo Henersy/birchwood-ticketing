@@ -9,7 +9,7 @@ namespace Birchwood.HelpDesk.Api.Services;
 /// same transaction as the change. Sending (Microsoft Graph email / Teams) is a separate step that stays
 /// off until it is approved; until then rows are stored with status Suppressed.
 /// </summary>
-public sealed class NotificationService(HelpDeskDbContext db, IOptions<NotificationOptions> options, TimeProvider clock)
+public sealed class NotificationService(HelpDeskDbContext db, IOptions<NotificationOptions> options, TimeProvider clock, RealtimeNotifier realtime)
 {
     private NotificationOptions Opts => options.Value;
 
@@ -31,28 +31,44 @@ public sealed class NotificationService(HelpDeskDbContext db, IOptions<Notificat
         EmailAddress(NotificationEvent.CriticalIncident, t, Opts.ITTeamAddress, subject, body);
     }
 
-    public void TechnicianAssigned(Ticket t, User technician, User requester)
+    public void TechnicianAssigned(Ticket t, User technician, User requester, int assignedBy = 0)
     {
         Email(NotificationEvent.TechnicianAssigned, t, technician, $"{t.DisplayNumber} was assigned to you", t.Subject);
         Email(NotificationEvent.TechnicianAssigned, t, requester, $"{technician.DisplayName} is working on {t.DisplayNumber}", t.Subject);
+        if (assignedBy != technician.Id) InApp(technician.Id, InAppKind.TicketAssigned, $"{t.DisplayNumber} was assigned to you", t.Subject, t, staff: true);
+        InApp(requester.Id, InAppKind.TicketAssigned, $"{technician.DisplayName} is working on {t.DisplayNumber}", t.Subject, t, staff: false);
     }
 
     public void ReplyAdded(Ticket t, User author, bool authorIsStaff, User requester, User? assignee)
     {
         var subject = $"New reply on {t.DisplayNumber}: {t.Subject}";
-        if (authorIsStaff) Email(NotificationEvent.ReplyAdded, t, requester, subject, $"{author.DisplayName} replied to your ticket.");
-        else if (assignee is not null) Email(NotificationEvent.ReplyAdded, t, assignee, subject, $"{author.DisplayName} replied.");
+        if (authorIsStaff)
+        {
+            Email(NotificationEvent.ReplyAdded, t, requester, subject, $"{author.DisplayName} replied to your ticket.");
+            InApp(requester.Id, InAppKind.TicketReply, $"New reply on {t.DisplayNumber}", $"{author.DisplayName} replied to your ticket.", t, staff: false);
+        }
+        else if (assignee is not null)
+        {
+            Email(NotificationEvent.ReplyAdded, t, assignee, subject, $"{author.DisplayName} replied.");
+            InApp(assignee.Id, InAppKind.TicketReply, $"{author.DisplayName} replied on {t.DisplayNumber}", t.Subject, t, staff: true);
+        }
         else EmailAddress(NotificationEvent.ReplyAdded, t, Opts.ITTeamAddress, subject, $"{author.DisplayName} replied (ticket is unassigned).");
     }
 
     public void StatusChanged(Ticket t, User requester, TicketStatus from)
     {
         if (t.Status == TicketStatus.Resolved)
+        {
             Email(NotificationEvent.TicketResolved, t, requester, $"{t.DisplayNumber} was resolved",
                 $"Resolution: {t.ResolutionNotes}\nIf this didn't fix it, you can reopen the ticket from the Help Desk.");
+            InApp(requester.Id, InAppKind.TicketResolved, $"{t.DisplayNumber} was resolved", t.Subject, t, staff: false);
+        }
         else
+        {
             Email(NotificationEvent.StatusChanged, t, requester, $"{t.DisplayNumber} is now {TicketWorkflow.Label(t.Status)}",
                 $"Status changed from {TicketWorkflow.Label(from)} to {TicketWorkflow.Label(t.Status)}.");
+            InApp(requester.Id, InAppKind.StatusChanged, $"{t.DisplayNumber} is now {TicketWorkflow.Label(t.Status)}", t.Subject, t, staff: false);
+        }
     }
 
     public void SlaApproaching(Ticket t, User? assignee)
@@ -67,6 +83,36 @@ public sealed class NotificationService(HelpDeskDbContext db, IOptions<Notificat
         var subject = $"Escalation: {t.DisplayNumber} ({TicketWorkflow.Label(t.Priority)}) is still unassigned";
         EmailAddress(NotificationEvent.Escalated, t, contact ?? Opts.ITTeamAddress, subject, t.Subject);
     }
+
+    /// <summary>
+    /// Adds an entry to a person's in-app notification centre (not email or Teams). The title and body must only ever
+    /// contain information that person may see: callers never pass internal-note text to a requester.
+    /// </summary>
+    public void InApp(int userId, InAppKind kind, string title, string? body, Ticket? t, bool staff)
+    {
+        db.UserNotifications.Add(new UserNotification
+        {
+            UserId = userId, Kind = kind, Title = title.Length > 200 ? title[..200] : title,
+            Body = body is { Length: > 500 } ? body[..500] : body,
+            Link = t is null ? null : staff ? $"/desk/tickets/{t.Number}" : $"/tickets/{t.Number}",
+            TicketId = t?.Id is > 0 ? t.Id : null, CreatedAt = clock.GetUtcNow(),
+        });
+        realtime.NotificationFor(userId);
+    }
+
+    public void InAppLink(int userId, InAppKind kind, string title, string? body, string link)
+    {
+        db.UserNotifications.Add(new UserNotification
+        {
+            UserId = userId, Kind = kind, Title = title.Length > 200 ? title[..200] : title,
+            Body = body is { Length: > 500 } ? body[..500] : body, Link = link, CreatedAt = clock.GetUtcNow(),
+        });
+        realtime.NotificationFor(userId);
+    }
+
+    public void ManualEscalation(Ticket t, string? contact, string reason) =>
+        EmailAddress(NotificationEvent.Escalated, t, contact ?? Opts.ITTeamAddress,
+            $"Escalated: {t.DisplayNumber} ({TicketWorkflow.Label(t.Priority)})", $"{t.Subject}\nReason: {reason}");
 
     private void Email(NotificationEvent ev, Ticket t, User to, string subject, string body) =>
         Add(ev, NotificationChannel.Email, t, to, to.Email, subject, body);

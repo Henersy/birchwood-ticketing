@@ -47,5 +47,28 @@ internal static class ReferenceData
                 FirstResponseMinutes = 4 * 60, ResolutionMinutes = 3 * 24 * 60, WarningAtPercent = 80 },
             new SlaPolicy { Id = 4, Priority = TicketPriority.P4Low, Name = "P4 Low: general or non-urgent request",
                 FirstResponseMinutes = 24 * 60, ResolutionMinutes = 10 * 24 * 60, WarningAtPercent = 80 });
+
+        // ---------- Phase 3: demonstration defaults (not confirmed Birchwood Foods policy) ----------
+        b.Entity<BusinessHoursSchedule>().HasData(new BusinessHoursSchedule
+        {
+            Id = 1, Name = "Standard office hours (demonstration default)", TimeZone = "America/Chicago", IsDefault = true,
+        });
+        b.Entity<BusinessHoursDay>().HasData(new[] { DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday }
+            .Select((d, i) => new BusinessHoursDay { Id = i + 1, ScheduleId = 1, DayOfWeek = d, StartMinute = 7 * 60, EndMinute = 17 * 60 }));
+
+        b.Entity<AppSetting>().HasData(new AppSetting { Key = AppSettingKeys.AutoAssign, Value = "false" });
+
+        var catalog = ServiceCatalogDefaults.Types;
+        b.Entity<ServiceRequestType>().HasData(catalog.Select((t, i) => new ServiceRequestType
+        {
+            Id = i + 1, Key = t.Key, Name = t.Name, Description = t.Description, Icon = t.Icon, CategoryId = t.CategoryId,
+            DefaultImpact = t.Impact, FieldsJson = System.Text.Json.JsonSerializer.Serialize(t.Fields, ServiceCatalogDefaults.JsonOptions),
+            FulfilmentNote = t.Fulfilment, IsActive = true, SortOrder = (i + 1) * 10,
+        }));
+        var stageId = 0;
+        b.Entity<ApprovalStageDefinition>().HasData(catalog.SelectMany((t, i) => t.Stages.Select((st, j) => new ApprovalStageDefinition
+        {
+            Id = ++stageId, RequestTypeId = i + 1, StageOrder = j + 1, Name = st.Name, ApproverKind = st.Kind,
+        })).ToList());
     }
 }

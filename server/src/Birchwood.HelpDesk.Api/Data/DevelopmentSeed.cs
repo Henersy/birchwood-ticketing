@@ -21,6 +21,17 @@ public static class DevelopmentSeed
         ("dana.whitfield", "Dana Whitfield", AppRole.Requester, "Production", "Plant 1"),
         ("chris.romero", "Chris Romero", AppRole.Requester, "Shipping & Receiving", "Distribution Center"),
         ("taylor.nguyen", "Taylor Nguyen", AppRole.Requester, "Quality Assurance", "Plant 2"),
+        // Fictional managers who approve their team's service requests (they are ordinary employees in the app).
+        ("morgan.blake", "Morgan Blake", AppRole.Requester, "Production", "Plant 1"),
+        ("riley.chen", "Riley Chen", AppRole.Requester, "Shipping & Receiving", "Distribution Center"),
+        ("pat.lindqvist", "Pat Lindqvist", AppRole.Requester, "Quality Assurance", "Plant 2"),
+    ];
+
+    /// <summary>Employee → manager (fictional), used by "Manager approval" stages.</summary>
+    public static readonly (string Employee, string Manager)[] Managers =
+    [
+        ("dana.whitfield", "morgan.blake"), ("chris.romero", "riley.chen"), ("taylor.nguyen", "pat.lindqvist"),
+        ("jordan.lee", "alex.morgan"), ("sam.patel", "alex.morgan"),
     ];
 
     public static async Task SeedAsync(HelpDeskDbContext db, TimeProvider clock, CancellationToken ct = default)
@@ -52,6 +63,16 @@ public static class DevelopmentSeed
         }
         await db.SaveChangesAsync(ct);
         var users = await db.Users.ToDictionaryAsync(u => u.Email, ct);
+        foreach (var (employee, manager) in Managers) users[Email(employee)].ManagerId = users[Email(manager)].Id;
+        // Technician skills (categories they usually handle), used only for assignment suggestions.
+        var cats = await db.TicketCategories.ToDictionaryAsync(c => c.Name, c => c.Id, ct);
+        void Skill(string who, params string[] names)
+        {
+            foreach (var n in names.Where(cats.ContainsKey)) db.TechnicianSkills.Add(new TechnicianSkill { UserId = users[Email(who)].Id, CategoryId = cats[n] });
+        }
+        Skill("jordan.lee", "Printer / Label Printer", "Barcode Scanner", "Production Systems", "Network / Wi-Fi");
+        Skill("sam.patel", "Microsoft 365", "Active Directory / Account Access", "Computer / Laptop", "ERP Systems");
+        await db.SaveChangesAsync(ct);
 
         db.Assets.AddRange(
             new Asset { ComputerName = "BW-P1-LBL-02", AssetTag = "BW-000231", SerialNumber = "DEMO-ZB-1182", Manufacturer = "Zebra", Model = "ZT411",

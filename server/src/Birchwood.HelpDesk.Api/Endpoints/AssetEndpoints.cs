@@ -43,7 +43,7 @@ public static class AssetEndpoints
                 .Where(t => t.AssetId == a.Id || t.ComputerNameOrAssetTag == a.AssetTag || t.ComputerNameOrAssetTag == a.ComputerName)
                 .OrderByDescending(t => t.CreatedAt).Take(50).ToListAsync(ct);
             return new AssetDetailDto(ToDto(a, DateOnly.FromDateTime(now.UtcDateTime), opts.Value.AssetRefreshYears),
-                tickets.Select(t => TicketService.ToSummary(t, now)).ToList());
+                tickets.Select(t => TicketService.ToSummary(t, now, new Caller(0, AppRole.ITStaff))).ToList());
         }).WithSummary("Asset with its associated tickets.");
 
         g.MapPost("", async (AssetRequest r, HelpDeskDbContext db, TimeProvider clock, IOptions<HelpDeskOptions> opts, CancellationToken ct) =>

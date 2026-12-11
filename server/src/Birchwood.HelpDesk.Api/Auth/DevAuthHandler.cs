@@ -22,6 +22,10 @@ public sealed class DevAuthHandler(IOptionsMonitor<AuthenticationSchemeOptions> 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         var email = Request.Headers[UserHeader].ToString().Trim().ToLowerInvariant();
+        // Browsers can't add headers to WebSocket connections, so the real-time hub may pass the development user
+        // as access_token, exactly as Entra ID tokens are passed to it. Only for the hub path.
+        if (string.IsNullOrEmpty(email) && Request.Path.StartsWithSegments(Services.HelpDeskHub.Path))
+            email = Request.Query["access_token"].ToString().Trim().ToLowerInvariant();
         if (string.IsNullOrEmpty(email)) return Task.FromResult(AuthenticateResult.NoResult());
         if (email.Length > 256 || !email.Contains('@', StringComparison.Ordinal))
             return Task.FromResult(AuthenticateResult.Fail("Invalid development user."));

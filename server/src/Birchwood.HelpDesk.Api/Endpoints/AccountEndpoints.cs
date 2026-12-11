@@ -27,7 +27,8 @@ public static class AccountEndpoints
                 var perms = PermissionsFor(caller.Role);
                 return new MeDto(u.Id, u.Email, u.DisplayName, caller.Role.ToString(), TicketWorkflow.Label(caller.Role),
                     u.DepartmentId, u.Department?.Name, u.LocationId, u.Location?.Name, u.JobTitle, u.Phone,
-                    principal.FindFirstValue(HelpDeskClaims.AuthMode) ?? AuthModes.EntraId, [.. perms]);
+                    principal.FindFirstValue(HelpDeskClaims.AuthMode) ?? AuthModes.EntraId, [.. perms], u.Availability,
+                    await db.TicketApprovals.AnyAsync(a => a.ApproverId == caller.Id, ct));
             })
             .RequireAuthorization(Policies.Requester).WithTags("Account")
             .WithSummary("The signed-in user, their effective role and permissions. Used to pre-fill the ticket form.");
@@ -51,9 +52,9 @@ public static class AccountEndpoints
             })
             .RequireAuthorization(Policies.Requester).WithTags("Account");
 
-        app.MapGet("/api/lookups/technicians", (HelpDeskDbContext db, CancellationToken ct) =>
-                db.Users.AsNoTracking()
-                    .Where(u => u.IsActive && u.RoleId >= (int)AppRole.ITStaff)
+        app.MapGet("/api/lookups/technicians", (HelpDeskDbContext db, Microsoft.Extensions.Options.IOptions<RoleMappingOptions> roles, CancellationToken ct) =>
+                UserProvisioning.WhereStaff(db.Users.AsNoTracking(), roles.Value)
+                    .Where(u => u.IsActive)
                     .OrderBy(u => u.DisplayName).Select(u => new PersonRef(u.Id, u.DisplayName)).ToListAsync(ct))
             .RequireAuthorization(Policies.ITStaff).WithTags("Account");
     }

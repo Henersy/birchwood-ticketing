@@ -36,6 +36,12 @@ public class User : IAudited
     public bool IsActive { get; set; } = true;
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? LastSignInAt { get; set; }
+    /// <summary>Approves this person's service requests (manager approval stages). Set by Administrators.</summary>
+    public int? ManagerId { get; set; }
+    public User? Manager { get; set; }
+    /// <summary>IT staff only: shown on the workload board and used by assignment suggestions.</summary>
+    public TechnicianAvailability Availability { get; set; } = TechnicianAvailability.Available;
+    public DateTimeOffset? AvailabilityUpdatedAt { get; set; }
 }
 
 public class Location : IAudited
@@ -45,6 +51,9 @@ public class Location : IAudited
     [MaxLength(20)] public string? Code { get; set; }
     public bool IsActive { get; set; } = true;
     public int SortOrder { get; set; }
+    /// <summary>Working hours for business-hours SLA targets at this site. Null = the default schedule.</summary>
+    public int? BusinessHoursScheduleId { get; set; }
+    public BusinessHoursSchedule? BusinessHoursSchedule { get; set; }
 }
 
 public class Department : IAudited
@@ -65,7 +74,7 @@ public class TicketCategory : IAudited
     public int SortOrder { get; set; }
 }
 
-/// <summary>Response and resolution targets per priority. Times are calendar minutes (24/7).</summary>
+/// <summary>Response and resolution targets per priority. Minutes count around the clock (Continuous) or only in business hours.</summary>
 public class SlaPolicy : IAudited
 {
     public int Id { get; set; }
@@ -80,6 +89,12 @@ public class SlaPolicy : IAudited
     /// <summary>Who to notify on escalation, e.g. an IT distribution list or Teams channel name. Configuration only, not a secret.</summary>
     [MaxLength(256)] public string? EscalationContact { get; set; }
     public bool NotifyImmediately { get; set; }
+    /// <summary>Continuous (24/7, for production-critical work) or the location's business hours.</summary>
+    public SlaCalendarMode CalendarMode { get; set; } = SlaCalendarMode.Continuous;
+    /// <summary>Stop the SLA clock while the ticket is waiting on the requester.</summary>
+    public bool PauseWhileWaitingOnRequester { get; set; }
+    /// <summary>Stop the SLA clock while a service request waits for approval.</summary>
+    public bool PauseWhilePendingApproval { get; set; } = true;
 }
 
 public class Ticket : IAudited
@@ -111,7 +126,28 @@ public class Ticket : IAudited
     public User? Assignee { get; set; }
     [MaxLength(4000)] public string? ResolutionNotes { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+    /// <summary>Last change of any kind, including internal notes. IT only.</summary>
     public DateTimeOffset UpdatedAt { get; set; }
+    /// <summary>Last change the requester can see. Requesters are only ever shown this, so internal work leaves no trace.</summary>
+    public DateTimeOffset PublicUpdatedAt { get; set; }
+    /// <summary>Who typed the ticket in, when IT created it on the requester's behalf.</summary>
+    public int? CreatedById { get; set; }
+    public int? ParentTicketId { get; set; }
+    public Ticket? ParentTicket { get; set; }
+    /// <summary>Set when this ticket was merged into another and closed.</summary>
+    public int? MergedIntoTicketId { get; set; }
+    public Ticket? MergedIntoTicket { get; set; }
+    public int? IncidentId { get; set; }
+    public Incident? Incident { get; set; }
+    /// <summary>Service catalog request type, if the ticket came from the catalog.</summary>
+    public int? RequestTypeId { get; set; }
+    public ServiceRequestType? RequestType { get; set; }
+    /// <summary>JSON object of the catalog form's answers (field key to value).</summary>
+    public string? RequestDataJson { get; set; }
+    public ApprovalState ApprovalState { get; set; } = ApprovalState.None;
+    /// <summary>When the SLA clock was paused (waiting on requester or approval). Null = running.</summary>
+    public DateTimeOffset? SlaPausedAt { get; set; }
+    public int EscalationLevel { get; set; }
     public DateTimeOffset? FirstResponseAt { get; set; }
     public DateTimeOffset? ResolvedAt { get; set; }
     public DateTimeOffset? ClosedAt { get; set; }
@@ -253,6 +289,8 @@ public class SavedView
     [MaxLength(80)] public required string Name { get; set; }
     /// <summary>The queue's query string, e.g. "view=open&amp;priority=P1Critical". Validated against an allow-list of keys.</summary>
     [MaxLength(1000)] public required string Query { get; set; }
+    /// <summary>Shared team view: every technician sees it; only its owner or an Administrator changes it.</summary>
+    public bool IsShared { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 }
 

@@ -16,6 +16,8 @@ public static class WorkspaceEndpoints
     private static readonly HashSet<string> SavedViewKeys = new(StringComparer.OrdinalIgnoreCase)
     {
         "view", "status", "priority", "assignee", "categoryId", "locationId", "departmentId", "createdFrom", "createdTo", "q", "sort", "dir", "pageSize",
+        "tag", "incident", "requesterId", "assetId", "watching", "favorites", "approval", "sla", "updatedFrom", "updatedTo", "resolvedFrom",
+        "resolvedTo", "productionLine", "requestTypeId", "parent",
     };
     private const int MaxSavedViewsPerUser = 25;
 
@@ -75,8 +77,10 @@ public static class WorkspaceEndpoints
         views.MapGet("", async (ClaimsPrincipal principal, HelpDeskDbContext db, CancellationToken ct) =>
         {
             var id = principal.ToCaller().Id;
-            return await db.SavedViews.AsNoTracking().Where(v => v.OwnerId == id).OrderBy(v => v.Name)
-                .Select(v => new SavedViewDto(v.Id, v.Name, v.Query, v.CreatedAt)).ToListAsync(ct);
+            // Your own views plus the team views anyone in IT has shared.
+            return await db.SavedViews.AsNoTracking().Where(v => v.OwnerId == id || v.IsShared)
+                .OrderBy(v => v.IsShared).ThenBy(v => v.Name)
+                .Select(v => new SavedViewV2Dto(v.Id, v.Name, v.Query, v.IsShared, v.OwnerId == id, v.Owner!.DisplayName, v.CreatedAt)).ToListAsync(ct);
         });
 
         views.MapPost("", async (SavedViewRequest r, ClaimsPrincipal principal, HelpDeskDbContext db, TimeProvider clock, CancellationToken ct) =>
@@ -88,17 +92,20 @@ public static class WorkspaceEndpoints
                 throw AppProblemException.BadRequest($"You can keep up to {MaxSavedViewsPerUser} saved views. Delete one first.");
             if (await db.SavedViews.AnyAsync(v => v.OwnerId == id && v.Name == name, ct))
                 throw AppProblemException.Conflict($"You already have a view called \"{name}\".");
-            var v = new SavedView { OwnerId = id, Name = name, Query = query, CreatedAt = clock.GetUtcNow() };
+            var v = new SavedView { OwnerId = id, Name = name, Query = query, IsShared = r.IsShared, CreatedAt = clock.GetUtcNow() };
             db.SavedViews.Add(v);
             await db.SaveChangesAsync(ct);
-            return Results.Created($"/api/saved-views/{v.Id}", new SavedViewDto(v.Id, v.Name, v.Query, v.CreatedAt));
+            var owner = await db.Users.Where(u => u.Id == id).Select(u => u.DisplayName).FirstAsync(ct);
+            return Results.Created($"/api/saved-views/{v.Id}", new SavedViewV2Dto(v.Id, v.Name, v.Query, v.IsShared, true, owner, v.CreatedAt));
         }).Validate<SavedViewRequest>().RequireRateLimiting(RateLimitPolicies.Writes);
 
         views.MapDelete("/{id:int}", async (int id, ClaimsPrincipal principal, HelpDeskDbContext db, CancellationToken ct) =>
         {
-            var me = principal.ToCaller().Id;
-            // Someone else's view looks exactly like a missing one.
-            var deleted = await db.SavedViews.Where(v => v.Id == id && v.OwnerId == me).ExecuteDeleteAsync(ct);
+            var caller = principal.ToCaller();
+            var me = caller.Id;
+            // Your own views; Administrators can also remove a shared team view. Anything else looks exactly like a missing view.
+            var isAdmin = caller.Role == AppRole.Administrator;
+            var deleted = await db.SavedViews.Where(v => v.Id == id && (v.OwnerId == me || (isAdmin && v.IsShared))).ExecuteDeleteAsync(ct);
             return deleted == 0 ? throw AppProblemException.NotFound("Saved view") : Results.NoContent();
         }).RequireRateLimiting(RateLimitPolicies.Writes);
     }

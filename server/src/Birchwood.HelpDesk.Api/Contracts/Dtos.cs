@@ -13,7 +13,8 @@ public sealed record PersonRef(int Id, string Name);
 public sealed record MeDto(
     int Id, string Email, string DisplayName, string Role, string RoleLabel,
     int? DepartmentId, string? Department, int? LocationId, string? Location,
-    string? JobTitle, string? Phone, string AuthMode, string[] Permissions);
+    string? JobTitle, string? Phone, string AuthMode, string[] Permissions,
+    TechnicianAvailability Availability = TechnicianAvailability.Available, bool HasApprovals = false);
 
 public sealed record CategoryDto(int Id, string Name, bool IsProductionRelated);
 
@@ -80,7 +81,9 @@ public sealed record TicketSummaryDto(
     TicketStatus Status, string StatusLabel, TicketPriority Priority, string PriorityLabel,
     string Category, bool IsProductionRelated, string Location, string? Department,
     PersonRef Requester, PersonRef? Assignee,
-    DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, DateTimeOffset? ResolutionDueAt, bool IsOverdue);
+    DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, DateTimeOffset? ResolutionDueAt, bool IsOverdue,
+    bool IsPaused = false, ApprovalState ApprovalState = ApprovalState.None, int? IncidentNumber = null, int EscalationLevel = 0,
+    IReadOnlyList<string>? Tags = null, bool IsMerged = false);
 
 public sealed record CommentDto(int Id, PersonRef Author, bool AuthorIsStaff, string Body, bool IsInternal, DateTimeOffset CreatedAt);
 public sealed record ActivityDto(long Id, ActivityType Type, string Description, PersonRef? Actor, bool IsInternal, DateTimeOffset CreatedAt);
@@ -98,7 +101,8 @@ public sealed record TicketDetailDto(
     DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, DateTimeOffset? FirstResponseAt, DateTimeOffset? ResolvedAt,
     DateTimeOffset? FirstResponseDueAt, DateTimeOffset? ResolutionDueAt, bool IsOverdue,
     bool CanReopen, string RowVersion, AssetRefDto? Asset,
-    IReadOnlyList<CommentDto> Comments, IReadOnlyList<ActivityDto> Activity, IReadOnlyList<AttachmentDto> Attachments);
+    IReadOnlyList<CommentDto> Comments, IReadOnlyList<ActivityDto> Activity, IReadOnlyList<AttachmentDto> Attachments,
+    TicketExtrasDto Extras);
 
 public sealed class TicketQuery
 {
@@ -116,6 +120,29 @@ public sealed class TicketQuery
     public DateTimeOffset? CreatedFrom { get; set; }
     public DateTimeOffset? CreatedTo { get; set; }
     public string? Q { get; set; }
+    // ---- Advanced search (IT only unless noted) ----
+    /// <summary>Tag name.</summary>
+    public string? Tag { get; set; }
+    /// <summary>Incident number (INC-1001 or 1001).</summary>
+    public string? Incident { get; set; }
+    public int? RequesterId { get; set; }
+    public int? AssetId { get; set; }
+    /// <summary>true = tickets I watch.</summary>
+    public bool? Watching { get; set; }
+    /// <summary>true = my favourite tickets.</summary>
+    public bool? Favorites { get; set; }
+    /// <summary>Pending, Approved, Rejected or None. Requesters may use this on their own tickets.</summary>
+    public string? Approval { get; set; }
+    /// <summary>paused, breached (resolution target passed), escalated.</summary>
+    public string? Sla { get; set; }
+    public DateTimeOffset? UpdatedFrom { get; set; }
+    public DateTimeOffset? UpdatedTo { get; set; }
+    public DateTimeOffset? ResolvedFrom { get; set; }
+    public DateTimeOffset? ResolvedTo { get; set; }
+    public string? ProductionLine { get; set; }
+    public int? RequestTypeId { get; set; }
+    /// <summary>Children of this ticket number.</summary>
+    public int? Parent { get; set; }
     /// <summary>updated (default), created, priority, due, number, subject, requester, location, status, assignee.</summary>
     public string? Sort { get; set; }
     /// <summary>asc or desc. Each sort has a natural default (newest first, most urgent first, A-Z).</summary>
@@ -135,7 +162,8 @@ public sealed record DashboardDto(
 public sealed record RecentActivityDto(long Id, int TicketNumber, string DisplayNumber, string Subject, ActivityType Type, string Description,
     PersonRef? Actor, bool IsInternal, DateTimeOffset CreatedAt);
 
-public sealed record WorkloadDto(int TechnicianId, string Name, int Open, int Critical, int Overdue);
+public sealed record WorkloadDto(int TechnicianId, string Name, int Open, int Critical, int Overdue,
+    TechnicianAvailability Availability = TechnicianAvailability.Available);
 
 // ---------- Profile, client configuration, saved views ----------
 public sealed class UpdateProfileRequest
@@ -157,6 +185,8 @@ public sealed class SavedViewRequest
 {
     [Required, StringLength(80, MinimumLength = 1)] public string Name { get; set; } = "";
     [Required, StringLength(1000)] public string Query { get; set; } = "";
+    /// <summary>Share with all of IT as a team view.</summary>
+    public bool IsShared { get; set; }
 }
 
 public sealed record SavedViewDto(int Id, string Name, string Query, DateTimeOffset CreatedAt);
@@ -169,7 +199,8 @@ public sealed record UserDto(
     int Id, string Email, string DisplayName, string Role, string RoleLabel, bool IsActive,
     int? DepartmentId, string? Department, int? LocationId, string? Location,
     DateTimeOffset CreatedAt, DateTimeOffset? LastSignInAt, bool LinkedToEntra,
-    string? DirectoryRole, string EffectiveRole, string EffectiveRoleLabel, string? Phone, string? JobTitle);
+    string? DirectoryRole, string EffectiveRole, string EffectiveRoleLabel, string? Phone, string? JobTitle,
+    PersonRef? Manager = null, TechnicianAvailability Availability = TechnicianAvailability.Available, string MaxLocalRole = "Administrator");
 
 public sealed record RoleDto(string Value, string Label, string Description, int ActiveUsers, IReadOnlyList<string> Permissions);
 
@@ -200,6 +231,8 @@ public sealed class UpdateUserRequest
     public bool? IsActive { get; set; }
     [Range(0, int.MaxValue)] public int? DepartmentId { get; set; }
     [Range(0, int.MaxValue)] public int? LocationId { get; set; }
+    /// <summary>Manager who approves this person's requests. 0 clears it.</summary>
+    [Range(0, int.MaxValue)] public int? ManagerId { get; set; }
 }
 
 public sealed class ReferenceItemRequest
@@ -222,10 +255,14 @@ public sealed class SlaPolicyRequest
     [Range(1, 60 * 24 * 30)] public int? EscalateIfUnassignedMinutes { get; set; }
     [StringLength(256)] public string? EscalationContact { get; set; }
     public bool NotifyImmediately { get; set; }
+    [EnumDataType(typeof(SlaCalendarMode))] public SlaCalendarMode? CalendarMode { get; set; }
+    public bool? PauseWhileWaitingOnRequester { get; set; }
+    public bool? PauseWhilePendingApproval { get; set; }
 }
 
 public sealed record SlaPolicyDto(TicketPriority Priority, string PriorityLabel, string Name, int FirstResponseMinutes, int ResolutionMinutes,
-    int WarningAtPercent, int? EscalateIfUnassignedMinutes, string? EscalationContact, bool NotifyImmediately);
+    int WarningAtPercent, int? EscalateIfUnassignedMinutes, string? EscalationContact, bool NotifyImmediately,
+    SlaCalendarMode CalendarMode = SlaCalendarMode.Continuous, bool PauseWhileWaitingOnRequester = false, bool PauseWhilePendingApproval = true);
 
 public sealed record AuditLogDto(long Id, DateTimeOffset OccurredAt, int? ActorUserId, string? ActorName, string Action,
     string EntityType, string? EntityId, string? Details, string? IpAddress);

@@ -104,3 +104,111 @@ public enum RoleSource
     /// <summary>Only Entra ID (security groups or app roles) grants IT Staff/Administrator. Roles set in the app are ignored.</summary>
     Directory = 1,
 }
+
+// ---------- Phase 3 ----------
+
+public enum IncidentStatus
+{
+    Investigating = 1,
+    Identified = 2,
+    Monitoring = 3,
+    Resolved = 4,
+    Closed = 5,
+}
+
+public enum IncidentUpdateKind
+{
+    Update = 1,
+    StatusChanged = 2,
+    TicketLinked = 3,
+    TicketUnlinked = 4,
+    FieldChanged = 5,
+}
+
+/// <summary>Where a service request stands in its approval workflow. None = no approval needed.</summary>
+public enum ApprovalState
+{
+    None = 0,
+    Pending = 1,
+    Approved = 2,
+    Rejected = 3,
+}
+
+public enum ApprovalDecision
+{
+    /// <summary>A later stage that isn't open yet.</summary>
+    Waiting = 0,
+    Pending = 1,
+    Approved = 2,
+    Rejected = 3,
+    /// <summary>Not needed any more because an earlier stage rejected the request.</summary>
+    Cancelled = 4,
+}
+
+/// <summary>Who decides an approval stage.</summary>
+public enum ApproverKind
+{
+    /// <summary>The requester's manager (User.ManagerId). Falls back to Administrators if none is on file.</summary>
+    Manager = 1,
+    /// <summary>One named person.</summary>
+    SpecificUser = 2,
+    /// <summary>Any active Administrator.</summary>
+    AnyAdministrator = 3,
+}
+
+public enum TechnicianAvailability
+{
+    Available = 1,
+    Busy = 2,
+    Away = 3,
+    Offline = 4,
+}
+
+/// <summary>Whether SLA time runs around the clock or only in the location's business hours.</summary>
+public enum SlaCalendarMode
+{
+    Continuous = 0,
+    BusinessHours = 1,
+}
+
+public enum SlaTarget
+{
+    FirstResponse = 1,
+    Resolution = 2,
+}
+
+public enum SlaEventKind
+{
+    Warning = 1,
+    Breached = 2,
+    Escalated = 3,
+    Paused = 4,
+    Resumed = 5,
+    ManualEscalation = 6,
+}
+
+public enum EscalationTrigger
+{
+    /// <summary>Still unassigned this many minutes after submission.</summary>
+    UnassignedMinutes = 1,
+    /// <summary>No first response after this percentage of the first-response target.</summary>
+    FirstResponsePercent = 2,
+    /// <summary>Not resolved after this percentage of the resolution target.</summary>
+    ResolutionPercent = 3,
+}
+
+/// <summary>In-app notification kinds (the notification centre). Never carries internal-note text to requesters.</summary>
+public enum InAppKind
+{
+    TicketAssigned = 1,
+    TicketReply = 2,
+    StatusChanged = 3,
+    TicketResolved = 4,
+    ApprovalRequested = 5,
+    ApprovalDecided = 6,
+    CriticalIncident = 7,
+    WatchedTicketUpdated = 8,
+    Escalated = 9,
+    SlaWarning = 10,
+    IncidentUpdate = 11,
+}

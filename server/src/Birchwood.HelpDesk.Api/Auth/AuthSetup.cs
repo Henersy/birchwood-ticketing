@@ -67,6 +67,19 @@ public static class AuthSetup
             builder.Services.PostConfigure<RoleMappingOptions>(o => o.RequiredTenantId = tenantId);
             builder.Services.AddAuthentication(Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerDefaults.AuthenticationScheme)
                 .AddMicrosoftIdentityWebApi(azure);
+            // Browsers can't set headers on a WebSocket, so the real-time hub (and only the hub) accepts the token in the query string.
+            builder.Services.PostConfigure<Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerOptions>(
+                Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerDefaults.AuthenticationScheme, o =>
+                {
+                    var previous = o.Events.OnMessageReceived;
+                    o.Events.OnMessageReceived = async ctx =>
+                    {
+                        if (previous is not null) await previous(ctx);
+                        if (string.IsNullOrEmpty(ctx.Token) && ctx.HttpContext.Request.Path.StartsWithSegments(Services.HelpDeskHub.Path, StringComparison.OrdinalIgnoreCase)
+                            && ctx.Request.Query["access_token"] is { Count: 1 } token)
+                            ctx.Token = token[0];
+                    };
+                });
         }
         else
         {

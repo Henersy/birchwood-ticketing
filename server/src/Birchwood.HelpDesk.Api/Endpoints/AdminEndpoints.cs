@@ -33,7 +33,7 @@ public static class AdminEndpoints
             if (active is { } a) users = users.Where(u => u.IsActive == a);
             page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 1, 200);
             var total = await users.CountAsync(ct);
-            var items = await users.Include(u => u.Department).Include(u => u.Location)
+            var items = await users.Include(u => u.Department).Include(u => u.Location).Include(u => u.Manager)
                 .OrderBy(u => u.DisplayName).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
             return new PagedResult<UserDto>(items.Select(u => ToDto(u, roles.Value)).ToList(), page, pageSize, total);
         });
@@ -42,6 +42,8 @@ public static class AdminEndpoints
         {
             if (roles.Value.RoleSource == RoleSource.Directory && r.Role != AppRole.Requester)
                 throw AppProblemException.Conflict("Roles are managed in Microsoft Entra ID. Add the person to the IT Staff or Administrator group there.");
+            if (r.Role > roles.Value.MaxLocalRole)
+                throw AppProblemException.Conflict($"The highest role that can be given in the app is {TicketWorkflow.Label(roles.Value.MaxLocalRole)}.");
             var email = r.Email.Trim().ToLowerInvariant();
             if (await db.Users.AnyAsync(u => u.Email == email, ct)) throw AppProblemException.Conflict("Someone with that email already exists.");
             await CheckRefs(db, r.DepartmentId, r.LocationId, ct);
@@ -64,22 +66,22 @@ public static class AdminEndpoints
             var u = await db.Users.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw AppProblemException.NotFound("User");
             // Counts people who are effectively Administrators, whichever way the role is granted.
             var admin = AppRole.Administrator;
-            var activeAdmins = opts.RoleSource == RoleSource.Directory
-                ? await db.Users.CountAsync(x => x.IsActive && x.DirectoryRole == admin, ct)
-                : await db.Users.CountAsync(x => x.IsActive && (x.RoleId == (int)admin || x.DirectoryRole == admin), ct);
+            var activeAdmins = await UserProvisioning.WhereStaff(db.Users, opts, admin).CountAsync(x => x.IsActive, ct);
             var isLastAdmin = u.IsActive && UserProvisioning.EffectiveRole(u, u.DirectoryRole, opts) == admin && activeAdmins <= 1;
 
             if (r.Role is { } role && (int)role != u.RoleId)
             {
                 if (opts.RoleSource == RoleSource.Directory)
                     throw AppProblemException.Conflict("Roles are managed in Microsoft Entra ID. Change the person's group membership there.");
+                if (role > opts.MaxLocalRole)
+                    throw AppProblemException.Conflict($"The highest role that can be given in the app is {TicketWorkflow.Label(opts.MaxLocalRole)}. Administrator rights come from Microsoft Entra ID.");
                 if (u.Id == me.Id && role < AppRole.Administrator)
                     throw AppProblemException.BadRequest("You can't remove your own Administrator role. Ask another Administrator.");
                 if (isLastAdmin && role != AppRole.Administrator) throw AppProblemException.BadRequest("There must be at least one active Administrator.");
-                var wasStaff = u.RoleId >= (int)AppRole.ITStaff;
+                var wasStaff = UserProvisioning.EffectiveRole(u, u.DirectoryRole, opts) >= AppRole.ITStaff;
                 u.RoleId = (int)role;
                 db.AddAuditEvent("RoleChanged", nameof(User), u.Id.ToString(CultureInfo.InvariantCulture), new { u.Email, NewRole = role.ToString() });
-                if (wasStaff && role < AppRole.ITStaff) await UnassignOpenTicketsAsync(db, u, me.Id, $"{u.DisplayName} is no longer IT staff", clock.GetUtcNow(), ct);
+                if (wasStaff && UserProvisioning.EffectiveRole(u, u.DirectoryRole, opts) < AppRole.ITStaff) await UnassignOpenTicketsAsync(db, u, me.Id, $"{u.DisplayName} is no longer IT staff", clock.GetUtcNow(), ct);
             }
             if (r.IsActive is { } active && active != u.IsActive)
             {
@@ -92,6 +94,12 @@ public static class AdminEndpoints
             // 0 clears the value.
             if (r.DepartmentId is { } d) { await CheckRefs(db, d == 0 ? null : d, null, ct); u.DepartmentId = d == 0 ? null : d; }
             if (r.LocationId is { } l) { await CheckRefs(db, null, l == 0 ? null : l, ct); u.LocationId = l == 0 ? null : l; }
+            if (r.ManagerId is { } m)
+            {
+                if (m == u.Id) throw AppProblemException.BadRequest("A person can't be their own manager.");
+                if (m != 0 && !await db.Users.AnyAsync(x => x.Id == m && x.IsActive, ct)) throw AppProblemException.BadRequest("Manager is not an active person.");
+                u.ManagerId = m == 0 ? null : m;
+            }
 
             await db.SaveChangesAsync(ct);
             return ToDto(await Reload(db, u.Id, ct), opts);
@@ -159,6 +167,9 @@ public static class AdminEndpoints
             x.FirstResponseMinutes = r.FirstResponseMinutes; x.ResolutionMinutes = r.ResolutionMinutes; x.WarningAtPercent = r.WarningAtPercent;
             x.EscalateIfUnassignedMinutes = r.EscalateIfUnassignedMinutes; x.EscalationContact = TextInput.Clean(r.EscalationContact, 256);
             x.NotifyImmediately = r.NotifyImmediately;
+            if (r.CalendarMode is { } mode) x.CalendarMode = mode;
+            if (r.PauseWhileWaitingOnRequester is { } pw) x.PauseWhileWaitingOnRequester = pw;
+            if (r.PauseWhilePendingApproval is { } pa) x.PauseWhilePendingApproval = pa;
             await db.SaveChangesAsync(ct);
             return ToDto(x);
         }).Validate<SlaPolicyRequest>()
@@ -236,18 +247,20 @@ public static class AdminEndpoints
     }
 
     private static Task<User> Reload(HelpDeskDbContext db, int id, CancellationToken ct) =>
-        db.Users.AsNoTracking().Include(u => u.Department).Include(u => u.Location).FirstAsync(u => u.Id == id, ct);
+        db.Users.AsNoTracking().Include(u => u.Department).Include(u => u.Location).Include(u => u.Manager).FirstAsync(u => u.Id == id, ct);
 
     private static UserDto ToDto(User u, RoleMappingOptions opts)
     {
         var effective = UserProvisioning.EffectiveRole(u, u.DirectoryRole, opts);
         return new(u.Id, u.Email, u.DisplayName, ((AppRole)u.RoleId).ToString(), TicketWorkflow.Label((AppRole)u.RoleId),
             u.IsActive, u.DepartmentId, u.Department?.Name, u.LocationId, u.Location?.Name, u.CreatedAt, u.LastSignInAt, u.EntraObjectId is not null,
-            u.DirectoryRole?.ToString(), effective.ToString(), TicketWorkflow.Label(effective), u.Phone, u.JobTitle);
+            u.DirectoryRole?.ToString(), effective.ToString(), TicketWorkflow.Label(effective), u.Phone, u.JobTitle,
+            u.Manager is null ? null : new PersonRef(u.Manager.Id, u.Manager.DisplayName), u.Availability, opts.MaxLocalRole.ToString());
     }
 
     private static ImpactRuleDto ToDto(ImpactPriorityRule r) => new(r.Impact, r.Label, r.Priority, TicketWorkflow.Label(r.Priority), r.SortOrder);
 
     private static SlaPolicyDto ToDto(SlaPolicy p) => new(p.Priority, TicketWorkflow.Label(p.Priority), p.Name, p.FirstResponseMinutes,
-        p.ResolutionMinutes, p.WarningAtPercent, p.EscalateIfUnassignedMinutes, p.EscalationContact, p.NotifyImmediately);
+        p.ResolutionMinutes, p.WarningAtPercent, p.EscalateIfUnassignedMinutes, p.EscalationContact, p.NotifyImmediately,
+        p.CalendarMode, p.PauseWhileWaitingOnRequester, p.PauseWhilePendingApproval);
 }

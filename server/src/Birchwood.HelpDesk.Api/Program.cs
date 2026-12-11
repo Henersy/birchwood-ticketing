@@ -38,6 +38,13 @@ var authMode = builder.AddHelpDeskAuthentication();
 builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<TicketService>();
 builder.Services.AddScoped<AttachmentService>();
+builder.Services.AddScoped<SlaService>();
+builder.Services.AddScoped<RealtimeNotifier>();
+builder.Services.AddScoped<ApprovalService>();
+builder.Services.AddScoped<IncidentService>();
+builder.Services.AddScoped<TicketRelationsService>();
+// Real-time change signals (ticket numbers only). Clients fall back to polling if the connection can't be made.
+builder.Services.AddSignalR(o => o.MaximumReceiveMessageSize = 4 * 1024);
 var scanner = config.GetSection("Attachments:Scanner").Get<AttachmentScannerOptions>() ?? new AttachmentScannerOptions();
 if (scanner.Mode == AttachmentScannerMode.Command)
 {
@@ -135,6 +142,7 @@ if (authMode == AuthModes.Development)
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
+app.UseRealtimeFlush();
 
 if (app.Environment.IsDevelopment() || config.GetValue<bool>("OpenApi:Enabled"))
 {
@@ -142,7 +150,7 @@ if (app.Environment.IsDevelopment() || config.GetValue<bool>("OpenApi:Enabled"))
     app.UseSwaggerUI(o => { o.SwaggerEndpoint("/openapi/v1.json", "Help Desk API v1"); o.DocumentTitle = "Birchwood Help Desk API"; });
 }
 
-app.MapGet("/health", async (HelpDeskDbContext db, CancellationToken ct) =>
+app.MapMethods("/health", ["GET", "HEAD"], async (HelpDeskDbContext db, CancellationToken ct) =>
         await db.Database.CanConnectAsync(ct) ? Results.Ok(new { status = "Healthy" }) : Results.Json(new { status = "Unhealthy" }, statusCode: 503))
     .AllowAnonymous().DisableRateLimiting().ExcludeFromDescription();
 
@@ -151,13 +159,15 @@ app.MapTicketEndpoints();
 app.MapAdminEndpoints();
 app.MapAssetEndpoints();
 app.MapWorkspaceEndpoints(authMode, app.Environment, config);
+app.MapPhase3Endpoints();
+app.MapHub<HelpDeskHub>(HelpDeskHub.Path).DisableRateLimiting();
 
 // Unknown API routes are a 404, never the web app's page. (GET only: other methods simply find no endpoint.)
 app.MapMethods("/api/{**rest}", ["GET", "HEAD"], () => Results.Problem(statusCode: 404, title: "Not found.")).AllowAnonymous().ExcludeFromDescription();
-// Every other GET is a page of the single-page app (e.g. /desk/tickets/10001), if it has been built into wwwroot.
+// Every other GET (or HEAD, used by uptime monitors) is a page of the single-page app (e.g. /desk/tickets/10001), if it has been built into wwwroot.
 var spaIndex = Path.Combine(app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot"), "index.html");
 if (File.Exists(spaIndex))
-    app.MapGet("{*path:nonfile}", (HttpContext ctx) =>
+    app.MapMethods("{*path:nonfile}", ["GET", "HEAD"], (HttpContext ctx) =>
         {
             ctx.Response.Headers.CacheControl = "no-cache";
             return Results.File(spaIndex, "text/html; charset=utf-8");

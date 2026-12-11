@@ -22,8 +22,182 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.HasSequence<int>("IncidentNumbers")
+                .StartsAt(1001L);
+
             modelBuilder.HasSequence<int>("TicketNumbers")
                 .StartsAt(10001L);
+
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.AppSetting", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("AppSettings");
+
+                    b.HasData(
+                        new
+                        {
+                            Key = "Assignment.AutoAssign",
+                            Value = "false"
+                        });
+                });
+
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.ApprovalStageDefinition", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ApproverKind")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ApproverUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("RequestTypeId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("StageOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApproverUserId");
+
+                    b.HasIndex("RequestTypeId", "StageOrder");
+
+                    b.ToTable("ApprovalStageDefinitions");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            ApproverKind = 1,
+                            Name = "Manager approval",
+                            RequestTypeId = 2,
+                            StageOrder = 1
+                        },
+                        new
+                        {
+                            Id = 2,
+                            ApproverKind = 3,
+                            Name = "IT approval",
+                            RequestTypeId = 2,
+                            StageOrder = 2
+                        },
+                        new
+                        {
+                            Id = 3,
+                            ApproverKind = 1,
+                            Name = "Manager approval",
+                            RequestTypeId = 3,
+                            StageOrder = 1
+                        },
+                        new
+                        {
+                            Id = 4,
+                            ApproverKind = 3,
+                            Name = "IT approval",
+                            RequestTypeId = 3,
+                            StageOrder = 2
+                        },
+                        new
+                        {
+                            Id = 5,
+                            ApproverKind = 1,
+                            Name = "Manager approval",
+                            RequestTypeId = 4,
+                            StageOrder = 1
+                        },
+                        new
+                        {
+                            Id = 6,
+                            ApproverKind = 1,
+                            Name = "Manager approval",
+                            RequestTypeId = 5,
+                            StageOrder = 1
+                        },
+                        new
+                        {
+                            Id = 7,
+                            ApproverKind = 1,
+                            Name = "Manager approval",
+                            RequestTypeId = 6,
+                            StageOrder = 1
+                        },
+                        new
+                        {
+                            Id = 8,
+                            ApproverKind = 1,
+                            Name = "Manager approval",
+                            RequestTypeId = 8,
+                            StageOrder = 1
+                        },
+                        new
+                        {
+                            Id = 9,
+                            ApproverKind = 3,
+                            Name = "Data owner / IT approval",
+                            RequestTypeId = 8,
+                            StageOrder = 2
+                        },
+                        new
+                        {
+                            Id = 10,
+                            ApproverKind = 1,
+                            Name = "Manager approval",
+                            RequestTypeId = 9,
+                            StageOrder = 1
+                        },
+                        new
+                        {
+                            Id = 11,
+                            ApproverKind = 1,
+                            Name = "Manager approval",
+                            RequestTypeId = 10,
+                            StageOrder = 1
+                        },
+                        new
+                        {
+                            Id = 12,
+                            ApproverKind = 1,
+                            Name = "Manager approval",
+                            RequestTypeId = 11,
+                            StageOrder = 1
+                        },
+                        new
+                        {
+                            Id = 13,
+                            ApproverKind = 3,
+                            Name = "IT security approval",
+                            RequestTypeId = 11,
+                            StageOrder = 2
+                        },
+                        new
+                        {
+                            Id = 14,
+                            ApproverKind = 1,
+                            Name = "Manager approval",
+                            RequestTypeId = 12,
+                            StageOrder = 1
+                        });
+                });
 
             modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.Asset", b =>
                 {
@@ -219,6 +393,110 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
                     b.ToTable("AuditLogs");
                 });
 
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.BusinessHoursDay", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("DayOfWeek")
+                        .HasColumnType("int");
+
+                    b.Property<int>("EndMinute")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ScheduleId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("StartMinute")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ScheduleId", "DayOfWeek");
+
+                    b.ToTable("BusinessHoursDays");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            DayOfWeek = 1,
+                            EndMinute = 1020,
+                            ScheduleId = 1,
+                            StartMinute = 420
+                        },
+                        new
+                        {
+                            Id = 2,
+                            DayOfWeek = 2,
+                            EndMinute = 1020,
+                            ScheduleId = 1,
+                            StartMinute = 420
+                        },
+                        new
+                        {
+                            Id = 3,
+                            DayOfWeek = 3,
+                            EndMinute = 1020,
+                            ScheduleId = 1,
+                            StartMinute = 420
+                        },
+                        new
+                        {
+                            Id = 4,
+                            DayOfWeek = 4,
+                            EndMinute = 1020,
+                            ScheduleId = 1,
+                            StartMinute = 420
+                        },
+                        new
+                        {
+                            Id = 5,
+                            DayOfWeek = 5,
+                            EndMinute = 1020,
+                            ScheduleId = 1,
+                            StartMinute = 420
+                        });
+                });
+
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.BusinessHoursSchedule", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("TimeZone")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("BusinessHoursSchedules");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            IsDefault = true,
+                            Name = "Standard office hours (demonstration default)",
+                            TimeZone = "America/Chicago"
+                        });
+                });
+
             modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.Department", b =>
                 {
                     b.Property<int>("Id")
@@ -244,6 +522,88 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("Departments");
+                });
+
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.EscalationRule", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("NotifyAssignee")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("NotifyContact")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<int?>("Priority")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Threshold")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Trigger")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("EscalationRules");
+                });
+
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.FavoriteTicket", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TicketId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("UserId", "TicketId");
+
+                    b.HasIndex("TicketId");
+
+                    b.ToTable("FavoriteTickets");
+                });
+
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.Holiday", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("ScheduleId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ScheduleId", "Date")
+                        .IsUnique();
+
+                    b.ToTable("Holidays");
                 });
 
             modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.ImpactPriorityRule", b =>
@@ -304,6 +664,157 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.Incident", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AffectedProductionLines")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("BusinessImpact")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<int?>("CategoryId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("CreatedById")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(8000)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTimeOffset?>("EstimatedRestorationAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<bool>("IsMajor")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Number")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValueSql("NEXT VALUE FOR IncidentNumbers");
+
+                    b.Property<int?>("OwnerId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PostIncidentReview")
+                        .HasMaxLength(8000)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Priority")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ResolutionSummary")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<DateTimeOffset?>("ResolvedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("ReviewCompletedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("RootCause")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("Number")
+                        .IsUnique();
+
+                    b.HasIndex("OwnerId");
+
+                    b.HasIndex("Status");
+
+                    b.ToTable("Incidents");
+                });
+
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.IncidentLocation", b =>
+                {
+                    b.Property<int>("IncidentId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("LocationId")
+                        .HasColumnType("int");
+
+                    b.HasKey("IncidentId", "LocationId");
+
+                    b.HasIndex("LocationId");
+
+                    b.ToTable("IncidentLocations");
+                });
+
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.IncidentUpdate", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<int?>("AuthorId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("IncidentId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsPublic")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AuthorId");
+
+                    b.HasIndex("IncidentId", "CreatedAt");
+
+                    b.ToTable("IncidentUpdates");
+                });
+
             modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.Location", b =>
                 {
                     b.Property<int>("Id")
@@ -311,6 +822,9 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("BusinessHoursScheduleId")
+                        .HasColumnType("int");
 
                     b.Property<string>("Code")
                         .HasMaxLength(20)
@@ -328,6 +842,8 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("BusinessHoursScheduleId");
 
                     b.HasIndex("Name")
                         .IsUnique();
@@ -396,6 +912,63 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
                     b.ToTable("Notifications");
                 });
 
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.RecentTicket", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TicketId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("ViewedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("UserId", "TicketId");
+
+                    b.HasIndex("TicketId");
+
+                    b.HasIndex("UserId", "ViewedAt");
+
+                    b.ToTable("RecentTickets");
+                });
+
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.ReplyTemplate", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<bool>("IsInternal")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("OwnerId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UseCount")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId");
+
+                    b.ToTable("ReplyTemplates");
+                });
+
             modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.Role", b =>
                 {
                     b.Property<int>("Id")
@@ -452,6 +1025,9 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<bool>("IsShared")
+                        .HasColumnType("bit");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(80)
@@ -473,6 +1049,270 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
                     b.ToTable("SavedViews");
                 });
 
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.ServiceRequestType", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CategoryId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DefaultImpact")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("FieldsJson")
+                        .IsRequired()
+                        .HasMaxLength(8000)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("FulfilmentNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Icon")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("Key")
+                        .IsUnique();
+
+                    b.ToTable("ServiceRequestTypes");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            CategoryId = 6,
+                            DefaultImpact = 4,
+                            Description = "Locked out or forgot your password. IT will verify who you are before resetting it.",
+                            FieldsJson = "[{\"key\":\"account\",\"label\":\"Which account?\",\"type\":\"select\",\"required\":true,\"options\":[\"Windows / computer sign-in\",\"Microsoft 365 email\",\"ERP\",\"Other\"]},{\"key\":\"callback\",\"label\":\"Phone number IT can call you back on\",\"type\":\"text\",\"required\":true,\"help\":\"IT confirms your identity by phone. Never put a password in a ticket.\"}]",
+                            FulfilmentNote = "IT verifies your identity by phone before helping. Never send a password in a ticket.",
+                            Icon = "key-round",
+                            IsActive = true,
+                            Key = "password-reset",
+                            Name = "Password reset help",
+                            SortOrder = 10
+                        },
+                        new
+                        {
+                            Id = 2,
+                            CategoryId = 6,
+                            DefaultImpact = 5,
+                            Description = "Accounts, computer and access for someone starting at Birchwood.",
+                            FieldsJson = "[{\"key\":\"employeeName\",\"label\":\"New employee\\u0027s full name\",\"type\":\"text\",\"required\":true},{\"key\":\"startDate\",\"label\":\"Start date\",\"type\":\"date\",\"required\":true},{\"key\":\"jobTitle\",\"label\":\"Job title\",\"type\":\"text\",\"required\":true},{\"key\":\"needsComputer\",\"label\":\"Needs a computer\",\"type\":\"checkbox\",\"required\":false},{\"key\":\"needsEmail\",\"label\":\"Needs a Microsoft 365 mailbox\",\"type\":\"checkbox\",\"required\":false},{\"key\":\"systems\",\"label\":\"Systems and shared folders they need\",\"type\":\"textarea\",\"required\":false}]",
+                            FulfilmentNote = "IT completes this request by hand after any approvals. The help desk never changes accounts, permissions or devices on its own.",
+                            Icon = "user-plus",
+                            IsActive = true,
+                            Key = "new-employee",
+                            Name = "New employee setup",
+                            SortOrder = 20
+                        },
+                        new
+                        {
+                            Id = 3,
+                            CategoryId = 6,
+                            DefaultImpact = 5,
+                            Description = "Someone is leaving: plan account removal and equipment return.",
+                            FieldsJson = "[{\"key\":\"employeeName\",\"label\":\"Employee\\u0027s full name\",\"type\":\"text\",\"required\":true},{\"key\":\"lastDay\",\"label\":\"Last working day\",\"type\":\"date\",\"required\":true},{\"key\":\"mailbox\",\"label\":\"What should happen to their email?\",\"type\":\"select\",\"required\":true,\"options\":[\"Forward to their manager\",\"Keep for 30 days, then remove\",\"Ask HR\"]},{\"key\":\"equipment\",\"label\":\"Equipment to collect\",\"type\":\"textarea\",\"required\":false}]",
+                            FulfilmentNote = "IT disables accounts and collects equipment by hand on the agreed date. Nothing is changed automatically.",
+                            Icon = "user-minus",
+                            IsActive = true,
+                            Key = "offboarding",
+                            Name = "Employee offboarding",
+                            SortOrder = 30
+                        },
+                        new
+                        {
+                            Id = 4,
+                            CategoryId = 1,
+                            DefaultImpact = 4,
+                            Description = "Your computer is old, broken or too slow for your work.",
+                            FieldsJson = "[{\"key\":\"assetTag\",\"label\":\"Current computer name or asset tag\",\"type\":\"text\",\"required\":true},{\"key\":\"reason\",\"label\":\"Why does it need replacing?\",\"type\":\"textarea\",\"required\":true}]",
+                            FulfilmentNote = "IT completes this request by hand after any approvals. The help desk never changes accounts, permissions or devices on its own.",
+                            Icon = "monitor",
+                            IsActive = true,
+                            Key = "computer-replacement",
+                            Name = "Computer replacement",
+                            SortOrder = 40
+                        },
+                        new
+                        {
+                            Id = 5,
+                            CategoryId = 12,
+                            DefaultImpact = 5,
+                            Description = "Install an approved program on your computer.",
+                            FieldsJson = "[{\"key\":\"software\",\"label\":\"Software name and version\",\"type\":\"text\",\"required\":true},{\"key\":\"computer\",\"label\":\"Computer name or asset tag\",\"type\":\"text\",\"required\":true},{\"key\":\"reason\",\"label\":\"What do you need it for?\",\"type\":\"textarea\",\"required\":true}]",
+                            FulfilmentNote = "IT completes this request by hand after any approvals. The help desk never changes accounts, permissions or devices on its own.",
+                            Icon = "package",
+                            IsActive = true,
+                            Key = "software-install",
+                            Name = "Software installation",
+                            SortOrder = 50
+                        },
+                        new
+                        {
+                            Id = 6,
+                            CategoryId = 11,
+                            DefaultImpact = 5,
+                            Description = "Monitor, keyboard, headset, label printer or other equipment.",
+                            FieldsJson = "[{\"key\":\"item\",\"label\":\"What do you need?\",\"type\":\"text\",\"required\":true},{\"key\":\"quantity\",\"label\":\"How many?\",\"type\":\"text\",\"required\":false},{\"key\":\"reason\",\"label\":\"Why?\",\"type\":\"textarea\",\"required\":true}]",
+                            FulfilmentNote = "IT completes this request by hand after any approvals. The help desk never changes accounts, permissions or devices on its own.",
+                            Icon = "hard-drive",
+                            IsActive = true,
+                            Key = "hardware-request",
+                            Name = "Hardware request",
+                            SortOrder = 60
+                        },
+                        new
+                        {
+                            Id = 7,
+                            CategoryId = 2,
+                            DefaultImpact = 4,
+                            Description = "Connect your computer to an office or label printer.",
+                            FieldsJson = "[{\"key\":\"printer\",\"label\":\"Printer name or location\",\"type\":\"text\",\"required\":true},{\"key\":\"computer\",\"label\":\"Your computer name or asset tag\",\"type\":\"text\",\"required\":false}]",
+                            FulfilmentNote = "IT completes this request by hand after any approvals. The help desk never changes accounts, permissions or devices on its own.",
+                            Icon = "printer",
+                            IsActive = true,
+                            Key = "printer-setup",
+                            Name = "Printer setup",
+                            SortOrder = 70
+                        },
+                        new
+                        {
+                            Id = 8,
+                            CategoryId = 6,
+                            DefaultImpact = 5,
+                            Description = "Get access to a department's shared folder.",
+                            FieldsJson = "[{\"key\":\"folder\",\"label\":\"Folder path or name\",\"type\":\"text\",\"required\":true},{\"key\":\"access\",\"label\":\"Access needed\",\"type\":\"select\",\"required\":true,\"options\":[\"Read only\",\"Read and change\"]},{\"key\":\"reason\",\"label\":\"Why do you need it?\",\"type\":\"textarea\",\"required\":true}]",
+                            FulfilmentNote = "IT completes this request by hand after any approvals. The help desk never changes accounts, permissions or devices on its own.",
+                            Icon = "folder-lock",
+                            IsActive = true,
+                            Key = "shared-folder",
+                            Name = "Shared folder access",
+                            SortOrder = 80
+                        },
+                        new
+                        {
+                            Id = 9,
+                            CategoryId = 5,
+                            DefaultImpact = 5,
+                            Description = "Teams, SharePoint, a shared mailbox or another Microsoft 365 app.",
+                            FieldsJson = "[{\"key\":\"service\",\"label\":\"What do you need access to?\",\"type\":\"text\",\"required\":true},{\"key\":\"reason\",\"label\":\"Why?\",\"type\":\"textarea\",\"required\":true}]",
+                            FulfilmentNote = "IT completes this request by hand after any approvals. The help desk never changes accounts, permissions or devices on its own.",
+                            Icon = "mail",
+                            IsActive = true,
+                            Key = "m365-access",
+                            Name = "Microsoft 365 access",
+                            SortOrder = 90
+                        },
+                        new
+                        {
+                            Id = 10,
+                            CategoryId = 5,
+                            DefaultImpact = 5,
+                            Description = "Join or leave an email distribution list.",
+                            FieldsJson = "[{\"key\":\"group\",\"label\":\"Distribution list name\",\"type\":\"text\",\"required\":true},{\"key\":\"action\",\"label\":\"Join or leave?\",\"type\":\"select\",\"required\":true,\"options\":[\"Join\",\"Leave\"]}]",
+                            FulfilmentNote = "IT completes this request by hand after any approvals. The help desk never changes accounts, permissions or devices on its own.",
+                            Icon = "users",
+                            IsActive = true,
+                            Key = "distribution-group",
+                            Name = "Distribution list membership",
+                            SortOrder = 100
+                        },
+                        new
+                        {
+                            Id = 11,
+                            CategoryId = 7,
+                            DefaultImpact = 5,
+                            Description = "Wi-Fi, VPN or a network port for a device.",
+                            FieldsJson = "[{\"key\":\"accessType\",\"label\":\"Type of access\",\"type\":\"select\",\"required\":true,\"options\":[\"Wi-Fi\",\"VPN (remote access)\",\"Network port for a device\"]},{\"key\":\"device\",\"label\":\"Device name or asset tag\",\"type\":\"text\",\"required\":false},{\"key\":\"reason\",\"label\":\"Why do you need it?\",\"type\":\"textarea\",\"required\":true}]",
+                            FulfilmentNote = "IT completes this request by hand after any approvals. The help desk never changes accounts, permissions or devices on its own.",
+                            Icon = "wifi",
+                            IsActive = true,
+                            Key = "network-access",
+                            Name = "Network access",
+                            SortOrder = 110
+                        },
+                        new
+                        {
+                            Id = 12,
+                            CategoryId = 10,
+                            DefaultImpact = 5,
+                            Description = "Set up a company phone, tablet or handheld scanner.",
+                            FieldsJson = "[{\"key\":\"device\",\"label\":\"Device type\",\"type\":\"select\",\"required\":true,\"options\":[\"Company phone\",\"Tablet\",\"Handheld scanner\"]},{\"key\":\"apps\",\"label\":\"Apps or email needed\",\"type\":\"textarea\",\"required\":false}]",
+                            FulfilmentNote = "IT completes this request by hand after any approvals. The help desk never changes accounts, permissions or devices on its own.",
+                            Icon = "smartphone",
+                            IsActive = true,
+                            Key = "mobile-device",
+                            Name = "Mobile device setup",
+                            SortOrder = 120
+                        });
+                });
+
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.SlaEvent", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Detail")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int?>("EscalationRuleId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("Target")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TicketId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OccurredAt");
+
+                    b.HasIndex("TicketId", "Kind");
+
+                    b.ToTable("SlaEvents");
+                });
+
             modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.SlaPolicy", b =>
                 {
                     b.Property<int>("Id")
@@ -480,6 +1320,9 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CalendarMode")
+                        .HasColumnType("int");
 
                     b.Property<int?>("EscalateIfUnassignedMinutes")
                         .HasColumnType("int");
@@ -497,6 +1340,12 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
                         .HasColumnType("nvarchar(100)");
 
                     b.Property<bool>("NotifyImmediately")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("PauseWhilePendingApproval")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("PauseWhileWaitingOnRequester")
                         .HasColumnType("bit");
 
                     b.Property<int>("Priority")
@@ -519,10 +1368,13 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
                         new
                         {
                             Id = 1,
+                            CalendarMode = 0,
                             EscalateIfUnassignedMinutes = 10,
                             FirstResponseMinutes = 15,
                             Name = "P1 Critical: production/shipping stopped or site-wide outage",
                             NotifyImmediately = true,
+                            PauseWhilePendingApproval = true,
+                            PauseWhileWaitingOnRequester = false,
                             Priority = 1,
                             ResolutionMinutes = 240,
                             WarningAtPercent = 50
@@ -530,10 +1382,13 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
                         new
                         {
                             Id = 2,
+                            CalendarMode = 0,
                             EscalateIfUnassignedMinutes = 60,
                             FirstResponseMinutes = 60,
                             Name = "P2 High: significant disruption or multiple employees",
                             NotifyImmediately = false,
+                            PauseWhilePendingApproval = true,
+                            PauseWhileWaitingOnRequester = false,
                             Priority = 2,
                             ResolutionMinutes = 480,
                             WarningAtPercent = 75
@@ -541,9 +1396,12 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
                         new
                         {
                             Id = 3,
+                            CalendarMode = 0,
                             FirstResponseMinutes = 240,
                             Name = "P3 Medium: individual employee issue",
                             NotifyImmediately = false,
+                            PauseWhilePendingApproval = true,
+                            PauseWhileWaitingOnRequester = false,
                             Priority = 3,
                             ResolutionMinutes = 4320,
                             WarningAtPercent = 80
@@ -551,13 +1409,55 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
                         new
                         {
                             Id = 4,
+                            CalendarMode = 0,
                             FirstResponseMinutes = 1440,
                             Name = "P4 Low: general or non-urgent request",
                             NotifyImmediately = false,
+                            PauseWhilePendingApproval = true,
+                            PauseWhileWaitingOnRequester = false,
                             Priority = 4,
                             ResolutionMinutes = 14400,
                             WarningAtPercent = 80
                         });
+                });
+
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.Tag", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Tags");
+                });
+
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.TechnicianSkill", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CategoryId")
+                        .HasColumnType("int");
+
+                    b.HasKey("UserId", "CategoryId");
+
+                    b.HasIndex("CategoryId");
+
+                    b.ToTable("TechnicianSkills");
                 });
 
             modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.Ticket", b =>
@@ -567,6 +1467,9 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ApprovalState")
+                        .HasColumnType("int");
 
                     b.Property<int?>("AssetId")
                         .HasColumnType("int");
@@ -594,6 +1497,9 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<int?>("CreatedById")
+                        .HasColumnType("int");
+
                     b.Property<int?>("DepartmentId")
                         .HasColumnType("int");
 
@@ -605,13 +1511,22 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
                     b.Property<DateTimeOffset?>("EscalatedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<int>("EscalationLevel")
+                        .HasColumnType("int");
+
                     b.Property<DateTimeOffset?>("FirstResponseAt")
                         .HasColumnType("datetimeoffset");
 
                     b.Property<DateTimeOffset?>("FirstResponseDueAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<int?>("IncidentId")
+                        .HasColumnType("int");
+
                     b.Property<int>("LocationId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("MergedIntoTicketId")
                         .HasColumnType("int");
 
                     b.Property<int>("Number")
@@ -619,12 +1534,24 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
                         .HasColumnType("int")
                         .HasDefaultValueSql("NEXT VALUE FOR TicketNumbers");
 
+                    b.Property<int?>("ParentTicketId")
+                        .HasColumnType("int");
+
                     b.Property<int>("Priority")
                         .HasColumnType("int");
 
                     b.Property<string>("ProductionLine")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTimeOffset>("PublicUpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("RequestDataJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("RequestTypeId")
+                        .HasColumnType("int");
 
                     b.Property<int>("RequesterId")
                         .HasColumnType("int");
@@ -644,6 +1571,9 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
+
+                    b.Property<DateTimeOffset?>("SlaPausedAt")
+                        .HasColumnType("datetimeoffset");
 
                     b.Property<DateTimeOffset?>("SlaWarningSentAt")
                         .HasColumnType("datetimeoffset");
@@ -671,10 +1601,20 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
 
                     b.HasIndex("DepartmentId");
 
+                    b.HasIndex("IncidentId");
+
                     b.HasIndex("LocationId");
+
+                    b.HasIndex("MergedIntoTicketId");
 
                     b.HasIndex("Number")
                         .IsUnique();
+
+                    b.HasIndex("ParentTicketId");
+
+                    b.HasIndex("PublicUpdatedAt");
+
+                    b.HasIndex("RequestTypeId");
 
                     b.HasIndex("RequesterId");
 
@@ -728,6 +1668,56 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
                     b.HasIndex("TicketId", "CreatedAt");
 
                     b.ToTable("TicketActivities");
+                });
+
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.TicketApproval", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ApproverId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("Decision")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("StageName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("StageOrder")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TicketId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApproverId", "Decision");
+
+                    b.HasIndex("TicketId", "StageOrder");
+
+                    b.ToTable("TicketApprovals");
                 });
 
             modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.TicketCategory", b =>
@@ -900,6 +1890,124 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
                     b.ToTable("TicketComments");
                 });
 
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.TicketLink", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("CreatedById")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RelatedTicketId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TicketId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RelatedTicketId");
+
+                    b.HasIndex("TicketId", "RelatedTicketId")
+                        .IsUnique();
+
+                    b.ToTable("TicketLinks");
+                });
+
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.TicketTag", b =>
+                {
+                    b.Property<int>("TicketId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TagId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("TicketId", "TagId");
+
+                    b.HasIndex("TagId");
+
+                    b.ToTable("TicketTags");
+                });
+
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.TicketTemplate", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("BusinessImpact")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("CategoryId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(8000)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("Priority")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Tags")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategoryId");
+
+                    b.ToTable("TicketTemplates");
+                });
+
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.TicketWatcher", b =>
+                {
+                    b.Property<int>("TicketId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("AddedById")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("TicketId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("TicketWatchers");
+                });
+
             modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.User", b =>
                 {
                     b.Property<int>("Id")
@@ -907,6 +2015,12 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Availability")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("AvailabilityUpdatedAt")
+                        .HasColumnType("datetimeoffset");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
@@ -943,6 +2057,9 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
                     b.Property<int?>("LocationId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("ManagerId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Phone")
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
@@ -963,9 +2080,72 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
 
                     b.HasIndex("LocationId");
 
+                    b.HasIndex("ManagerId");
+
                     b.HasIndex("RoleId");
 
                     b.ToTable("Users");
+                });
+
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.UserNotification", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Body")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Link")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTimeOffset?>("ReadAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("TicketId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "ReadAt", "Id");
+
+                    b.ToTable("UserNotifications");
+                });
+
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.ApprovalStageDefinition", b =>
+                {
+                    b.HasOne("Birchwood.HelpDesk.Api.Domain.User", "ApproverUser")
+                        .WithMany()
+                        .HasForeignKey("ApproverUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Birchwood.HelpDesk.Api.Domain.ServiceRequestType", "RequestType")
+                        .WithMany("Stages")
+                        .HasForeignKey("RequestTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ApproverUser");
+
+                    b.Navigation("RequestType");
                 });
 
             modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.Asset", b =>
@@ -1011,6 +2191,103 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
                     b.Navigation("UploadedBy");
                 });
 
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.BusinessHoursDay", b =>
+                {
+                    b.HasOne("Birchwood.HelpDesk.Api.Domain.BusinessHoursSchedule", "Schedule")
+                        .WithMany("Days")
+                        .HasForeignKey("ScheduleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Schedule");
+                });
+
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.FavoriteTicket", b =>
+                {
+                    b.HasOne("Birchwood.HelpDesk.Api.Domain.Ticket", "Ticket")
+                        .WithMany()
+                        .HasForeignKey("TicketId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Ticket");
+                });
+
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.Holiday", b =>
+                {
+                    b.HasOne("Birchwood.HelpDesk.Api.Domain.BusinessHoursSchedule", "Schedule")
+                        .WithMany("Holidays")
+                        .HasForeignKey("ScheduleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Schedule");
+                });
+
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.Incident", b =>
+                {
+                    b.HasOne("Birchwood.HelpDesk.Api.Domain.TicketCategory", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Birchwood.HelpDesk.Api.Domain.User", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Category");
+
+                    b.Navigation("Owner");
+                });
+
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.IncidentLocation", b =>
+                {
+                    b.HasOne("Birchwood.HelpDesk.Api.Domain.Incident", "Incident")
+                        .WithMany("Locations")
+                        .HasForeignKey("IncidentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Birchwood.HelpDesk.Api.Domain.Location", "Location")
+                        .WithMany()
+                        .HasForeignKey("LocationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Incident");
+
+                    b.Navigation("Location");
+                });
+
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.IncidentUpdate", b =>
+                {
+                    b.HasOne("Birchwood.HelpDesk.Api.Domain.User", "Author")
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Birchwood.HelpDesk.Api.Domain.Incident", "Incident")
+                        .WithMany()
+                        .HasForeignKey("IncidentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Author");
+
+                    b.Navigation("Incident");
+                });
+
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.Location", b =>
+                {
+                    b.HasOne("Birchwood.HelpDesk.Api.Domain.BusinessHoursSchedule", "BusinessHoursSchedule")
+                        .WithMany()
+                        .HasForeignKey("BusinessHoursScheduleId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("BusinessHoursSchedule");
+                });
+
             modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.Notification", b =>
                 {
                     b.HasOne("Birchwood.HelpDesk.Api.Domain.User", "RecipientUser")
@@ -1028,6 +2305,27 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
                     b.Navigation("Ticket");
                 });
 
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.RecentTicket", b =>
+                {
+                    b.HasOne("Birchwood.HelpDesk.Api.Domain.Ticket", "Ticket")
+                        .WithMany()
+                        .HasForeignKey("TicketId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Ticket");
+                });
+
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.ReplyTemplate", b =>
+                {
+                    b.HasOne("Birchwood.HelpDesk.Api.Domain.User", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Owner");
+                });
+
             modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.SavedView", b =>
                 {
                     b.HasOne("Birchwood.HelpDesk.Api.Domain.User", "Owner")
@@ -1037,6 +2335,47 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Owner");
+                });
+
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.ServiceRequestType", b =>
+                {
+                    b.HasOne("Birchwood.HelpDesk.Api.Domain.TicketCategory", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Category");
+                });
+
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.SlaEvent", b =>
+                {
+                    b.HasOne("Birchwood.HelpDesk.Api.Domain.Ticket", "Ticket")
+                        .WithMany()
+                        .HasForeignKey("TicketId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Ticket");
+                });
+
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.TechnicianSkill", b =>
+                {
+                    b.HasOne("Birchwood.HelpDesk.Api.Domain.TicketCategory", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Birchwood.HelpDesk.Api.Domain.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Category");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.Ticket", b =>
@@ -1062,11 +2401,31 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
                         .HasForeignKey("DepartmentId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("Birchwood.HelpDesk.Api.Domain.Incident", "Incident")
+                        .WithMany()
+                        .HasForeignKey("IncidentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Birchwood.HelpDesk.Api.Domain.Location", "Location")
                         .WithMany()
                         .HasForeignKey("LocationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Birchwood.HelpDesk.Api.Domain.Ticket", "MergedIntoTicket")
+                        .WithMany()
+                        .HasForeignKey("MergedIntoTicketId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Birchwood.HelpDesk.Api.Domain.Ticket", "ParentTicket")
+                        .WithMany()
+                        .HasForeignKey("ParentTicketId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Birchwood.HelpDesk.Api.Domain.ServiceRequestType", "RequestType")
+                        .WithMany()
+                        .HasForeignKey("RequestTypeId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Birchwood.HelpDesk.Api.Domain.User", "Requester")
                         .WithMany()
@@ -1082,7 +2441,15 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
 
                     b.Navigation("Department");
 
+                    b.Navigation("Incident");
+
                     b.Navigation("Location");
+
+                    b.Navigation("MergedIntoTicket");
+
+                    b.Navigation("ParentTicket");
+
+                    b.Navigation("RequestType");
 
                     b.Navigation("Requester");
                 });
@@ -1101,6 +2468,25 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Actor");
+
+                    b.Navigation("Ticket");
+                });
+
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.TicketApproval", b =>
+                {
+                    b.HasOne("Birchwood.HelpDesk.Api.Domain.User", "Approver")
+                        .WithMany()
+                        .HasForeignKey("ApproverId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Birchwood.HelpDesk.Api.Domain.Ticket", "Ticket")
+                        .WithMany()
+                        .HasForeignKey("TicketId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Approver");
 
                     b.Navigation("Ticket");
                 });
@@ -1124,6 +2510,73 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
                     b.Navigation("Ticket");
                 });
 
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.TicketLink", b =>
+                {
+                    b.HasOne("Birchwood.HelpDesk.Api.Domain.Ticket", "RelatedTicket")
+                        .WithMany()
+                        .HasForeignKey("RelatedTicketId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Birchwood.HelpDesk.Api.Domain.Ticket", "Ticket")
+                        .WithMany()
+                        .HasForeignKey("TicketId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("RelatedTicket");
+
+                    b.Navigation("Ticket");
+                });
+
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.TicketTag", b =>
+                {
+                    b.HasOne("Birchwood.HelpDesk.Api.Domain.Tag", "Tag")
+                        .WithMany()
+                        .HasForeignKey("TagId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Birchwood.HelpDesk.Api.Domain.Ticket", "Ticket")
+                        .WithMany()
+                        .HasForeignKey("TicketId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Tag");
+
+                    b.Navigation("Ticket");
+                });
+
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.TicketTemplate", b =>
+                {
+                    b.HasOne("Birchwood.HelpDesk.Api.Domain.TicketCategory", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Category");
+                });
+
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.TicketWatcher", b =>
+                {
+                    b.HasOne("Birchwood.HelpDesk.Api.Domain.Ticket", "Ticket")
+                        .WithMany()
+                        .HasForeignKey("TicketId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Birchwood.HelpDesk.Api.Domain.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Ticket");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.User", b =>
                 {
                     b.HasOne("Birchwood.HelpDesk.Api.Domain.Department", "Department")
@@ -1136,6 +2589,11 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
                         .HasForeignKey("LocationId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("Birchwood.HelpDesk.Api.Domain.User", "Manager")
+                        .WithMany()
+                        .HasForeignKey("ManagerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Birchwood.HelpDesk.Api.Domain.Role", "Role")
                         .WithMany()
                         .HasForeignKey("RoleId")
@@ -1146,7 +2604,37 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
 
                     b.Navigation("Location");
 
+                    b.Navigation("Manager");
+
                     b.Navigation("Role");
+                });
+
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.UserNotification", b =>
+                {
+                    b.HasOne("Birchwood.HelpDesk.Api.Domain.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.BusinessHoursSchedule", b =>
+                {
+                    b.Navigation("Days");
+
+                    b.Navigation("Holidays");
+                });
+
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.Incident", b =>
+                {
+                    b.Navigation("Locations");
+                });
+
+            modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.ServiceRequestType", b =>
+                {
+                    b.Navigation("Stages");
                 });
 
             modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.Ticket", b =>
