@@ -88,6 +88,7 @@ export class HttpApi implements HelpDeskApi {
   comment = (n: number, body: string, isInternal: boolean) =>
     this.post<TicketDetail>(`/api/tickets/${n}/comments`, { body, isInternal });
   reopen = (n: number, reason: string) => this.post<TicketDetail>(`/api/tickets/${n}/reopen`, { reason });
+  closeTicket = (n: number, reason?: string) => this.post<TicketDetail>(`/api/tickets/${n}/close`, { reason: reason || null });
   upload = (n: number, file: File, isInternal: boolean) => {
     const form = new FormData();
     form.append("file", file);

@@ -626,6 +626,42 @@ public sealed class TicketService(
         return await ToDetailAsync(t, caller, ct);
     }
 
+    public Task<TicketDetailDto> CloseAsRequesterAsync(int number, CloseRequest r, Caller caller, CancellationToken ct) =>
+        RetryOnConcurrencyAsync(() => CloseAsRequesterCoreAsync(number, r, caller, ct), ct);
+
+    /// <summary>
+    /// The requester closes their own ticket ("it's fixed now" or "no longer needed"). IT closes tickets through the
+    /// normal status change instead. A closed ticket can't be reopened by the requester; they submit a new one.
+    /// </summary>
+    private async Task<TicketDetailDto> CloseAsRequesterCoreAsync(int number, CloseRequest r, Caller caller, CancellationToken ct)
+    {
+        var t = await LoadForCallerAsync(number, caller, ct);
+        if (t.RequesterId != caller.Id)
+            throw AppProblemException.Forbidden("Only the person who submitted the ticket can close it here. IT can change the status instead.");
+        if (t.Status == TicketStatus.Closed) throw AppProblemException.BadRequest($"{t.DisplayNumber} is already closed.");
+
+        var now = clock.GetUtcNow();
+        var requester = await db.Users.FirstAsync(u => u.Id == caller.Id, ct);
+        var reason = TextInput.Clean(r.Reason, 2000);
+        var from = t.Status;
+        t.Status = TicketStatus.Closed;
+        t.ClosedAt = now;
+        Touch(t, isPublic: true);
+        db.TicketComments.Add(new TicketComment
+        {
+            TicketId = t.Id, AuthorId = caller.Id, CreatedAt = now,
+            Body = string.IsNullOrEmpty(reason) ? "Closed by the requester." : "Closed by the requester: " + reason,
+        });
+        AddActivity(t, caller.Id, ActivityType.StatusChanged, $"Closed by {requester.DisplayName}",
+            TicketWorkflow.Label(from), TicketWorkflow.Label(TicketStatus.Closed));
+        var assignee = t.AssigneeId is { } aid ? await db.Users.FirstAsync(u => u.Id == aid, ct) : null;
+        notify.ReplyAdded(t, requester, false, requester, assignee);
+        await NotifyWatchersAsync(t, caller.Id, $"{t.DisplayNumber} was closed by {requester.DisplayName}", ct, skipUserId: assignee?.Id);
+        await sla.SyncPauseAsync(t, ct);
+        await db.SaveChangesAsync(ct);
+        return await ToDetailAsync(t, caller, ct);
+    }
+
     // ---------- Assignment suggestions ----------
 
     public async Task<IReadOnlyList<AssignmentSuggestionDto>> SuggestionsAsync(int number, Caller caller, CancellationToken ct)

@@ -135,6 +135,36 @@ public class TicketTests(TestApp app) : IClassFixture<TestApp>
     }
 
     [Fact]
+    public async Task Requesters_can_close_their_own_ticket_and_only_their_own()
+    {
+        var dana = app.As(People.Dana);
+        var chris = app.As(People.Chris);
+        var jordan = app.As(People.Jordan);
+        var t = await Tickets.CreateAsync(dana);
+
+        // Another employee can't close it (and can't tell it exists); IT uses the status change instead.
+        Assert.Equal(HttpStatusCode.NotFound, (await chris.PostJsonAsync($"/api/tickets/{t.Number}/close", new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await jordan.PostJsonAsync($"/api/tickets/{t.Number}/close", new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await app.Anonymous().PostJsonAsync($"/api/tickets/{t.Number}/close", new { })).StatusCode);
+
+        var closed = await (await dana.PostJsonAsync($"/api/tickets/{t.Number}/close", new { reason = "Fixed itself after a restart." })).ReadAsync<TicketDetailDto>();
+        Assert.Equal(TicketStatus.Closed, closed.Status);
+        Assert.False(closed.CanReopen); // closed (not resolved) tickets need a new ticket
+        Assert.Contains(closed.Comments, c => c.Body == "Closed by the requester: Fixed itself after a restart.");
+        Assert.Contains(closed.Activity, a => a.Type == ActivityType.StatusChanged && a.Description.StartsWith("Closed by", StringComparison.Ordinal));
+
+        // Closing twice is refused, and the ticket stays closed for IT too.
+        Assert.Equal(HttpStatusCode.BadRequest, (await dana.PostJsonAsync($"/api/tickets/{t.Number}/close", new { })).StatusCode);
+        Assert.Equal(TicketStatus.Closed, (await Tickets.GetAsync(jordan, t.Number)).Status);
+
+        // A reason is optional; it is length-checked.
+        var t2 = await Tickets.CreateAsync(dana);
+        Assert.Equal(HttpStatusCode.BadRequest, (await dana.PostJsonAsync($"/api/tickets/{t2.Number}/close", new { reason = new string('x', 2001) })).StatusCode);
+        var c2 = await (await dana.PostJsonAsync($"/api/tickets/{t2.Number}/close", new { })).ReadAsync<TicketDetailDto>();
+        Assert.Contains(c2.Comments, c => c.Body == "Closed by the requester.");
+    }
+
+    [Fact]
     public async Task Status_transitions_follow_the_workflow()
     {
         var dana = app.As(People.Dana);

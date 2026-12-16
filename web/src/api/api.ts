@@ -28,6 +28,8 @@ export interface HelpDeskApi {
   bulkAssign(numbers: number[], assigneeId: number | null): Promise<number>;
   comment(n: number, body: string, isInternal: boolean): Promise<TicketDetail>;
   reopen(n: number, reason: string): Promise<TicketDetail>;
+  /** Requester closes their own ticket. IT closes tickets with updateTicket({ status: "Closed" }). */
+  closeTicket(n: number, reason?: string): Promise<TicketDetail>;
   upload(n: number, file: File, isInternal: boolean): Promise<AttachmentInfo>;
   download(a: AttachmentInfo): Promise<Blob>;
   dashboard(): Promise<Dashboard>;

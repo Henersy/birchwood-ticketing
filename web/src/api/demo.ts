@@ -575,6 +575,20 @@ export class DemoApi implements HelpDeskApi {
     save(s);
     return this.detail(s, t, staff);
   }
+  async closeTicket(n: number, reason?: string) {
+    await pause();
+    const { s, me, staff } = this.ctx();
+    const t = this.find(s, n, me, staff);
+    if (t.requesterId !== me.id) fail(403, "Only the person who submitted the ticket can close it here. IT can change the status instead.");
+    if (t.status === "Closed") fail(400, `BW-${n} is already closed.`);
+    t.status = "Closed";
+    const why = reason?.trim();
+    t.comments.push({ id: Date.now(), authorId: me.id, body: why ? `Closed by the requester: ${why}` : "Closed by the requester.", internal: false, at: new Date().toISOString() });
+    this.act(t, "StatusChanged", `Closed by ${me.name}`, me.id);
+    this.notify(s, t.assigneeId, "StatusChanged", `${me.name} closed BW-${t.number}`, t.subject, `/desk/tickets/${t.number}`, me.id);
+    save(s);
+    return this.detail(s, t, staff);
+  }
   async upload(n: number, file: File, isInternal: boolean): Promise<AttachmentInfo> {
     await pause();
     const { s, me, staff } = this.ctx();

@@ -1,4 +1,4 @@
-import { CheckCircle2, ChevronLeft, RotateCcw, UserRound } from "lucide-react";
+import { CheckCircle2, ChevronLeft, RotateCcw, UserRound, XCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ApprovalsPanel, IncidentStrip, RequestPanel } from "../desk/WorkspacePanels";
 import { useLive, useWatchTicket } from "../lib/realtime";
@@ -32,6 +32,7 @@ export function TicketView() {
   const t = ticket.data;
   useDocumentTitle(t ? `${t.displayNumber} ${t.subject}` : "Ticket");
   const [reopenOpen, setReopenOpen] = useState(false);
+  const [closeOpen, setCloseOpen] = useState(false);
   const [newFiles, setNewFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
 
@@ -79,6 +80,8 @@ export function TicketView() {
         <div className="row-wrap">
           {t.priority === "P1Critical" && <PriorityBadge priority={t.priority} />}
           <StatusBadge status={t.status} label={t.statusLabel} />
+          {t.canReopen && <Button icon={<RotateCcw />} onClick={() => setReopenOpen(true)}>Reopen ticket</Button>}
+          {!closed && <Button icon={<XCircle />} onClick={() => setCloseOpen(true)}>Close ticket</Button>}
         </div>
       </div>
 
@@ -92,8 +95,7 @@ export function TicketView() {
           {t.extras.incident && <IncidentStrip i={t.extras.incident} staff={false} />}
 
           {(t.status === "Resolved" || t.status === "Closed") && (
-            <Panel title={<h2 className="row"><CheckCircle2 size={17} style={{ color: "var(--success)" }} aria-hidden />Resolution</h2>}
-              actions={t.canReopen && <Button size="sm" icon={<RotateCcw />} onClick={() => setReopenOpen(true)}>Reopen ticket</Button>}>
+            <Panel title={<h2 className="row"><CheckCircle2 size={17} style={{ color: "var(--success)" }} aria-hidden />Resolution</h2>}>
               <p className="pre-wrap">{t.resolutionNotes ?? "Resolved."}</p>
               <p className="muted xsmall" style={{ marginTop: 8 }}>Resolved {formatDateTime(t.resolvedAt)}</p>
             </Panel>
@@ -140,6 +142,8 @@ export function TicketView() {
 
       <ReopenDialog open={reopenOpen} onClose={() => setReopenOpen(false)} ticket={t}
         onDone={(u) => { ticket.setData(u); toast.success(`${u.displayNumber} reopened. IT has been told.`); }} />
+      <CloseDialog open={closeOpen} onClose={() => setCloseOpen(false)} ticket={t}
+        onDone={(u) => { ticket.setData(u); toast.success(`${u.displayNumber} closed. IT has been told.`); }} />
     </div>
   );
 }
@@ -180,6 +184,32 @@ function ReopenDialog({ open, onClose, ticket, onDone }: { open: boolean; onClos
         <p>The ticket goes back to IT's queue.</p>
         <Field label="What's still not working?" error={error}>
           {(id, d) => <TextArea id={id} aria-describedby={d} value={reason} onChange={(e) => { setReason(e.target.value); setError(undefined); }} rows={4} maxLength={2000} invalid={!!error} autoFocus />}
+        </Field>
+      </div>
+    </Dialog>
+  );
+}
+
+function CloseDialog({ open, onClose, ticket, onDone }: { open: boolean; onClose: () => void; ticket: TicketDetail; onDone: (t: TicketDetail) => void }) {
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const isRequest = !!ticket.extras.request;
+  const submit = async () => {
+    setBusy(true);
+    try { onDone(await api().closeTicket(ticket.number, reason.trim() || undefined)); setReason(""); onClose(); }
+    catch (e) { setError(displayMessage(e)); }
+    finally { setBusy(false); }
+  };
+  return (
+    <Dialog open={open} onClose={onClose} title={`Close ${ticket.displayNumber}?`} labelledBy="close-title"
+      actions={<><Button onClick={onClose}>Keep it open</Button><Button variant="danger" icon={<XCircle />} busy={busy} onClick={() => void submit()}>Close ticket</Button></>}>
+      <div className="stack">
+        <p>{isRequest ? "Use this if you no longer need this request." : "Use this if the problem is fixed or you no longer need help."} IT will see that you closed it.</p>
+        <p className="muted small">A closed ticket can't be reopened. If the problem comes back, submit a new ticket.</p>
+        <Field label="Reason (optional)" error={error}>
+          {(id, d) => <TextArea id={id} aria-describedby={d} value={reason} onChange={(e) => { setReason(e.target.value); setError(undefined); }} rows={3} maxLength={2000}
+            placeholder="For example: it started working after a restart." invalid={!!error} autoFocus />}
         </Field>
       </div>
     </Dialog>

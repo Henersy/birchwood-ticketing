@@ -1,4 +1,4 @@
-import { ArrowUpCircle, CheckCircle2, ChevronLeft, Eye, EyeOff, Factory, GitMerge, Monitor, Network, RefreshCw, RotateCcw, Save, Star, UserCheck, UserRound } from "lucide-react";
+import { ArrowUpCircle, CheckCircle2, ChevronLeft, Eye, EyeOff, Factory, GitMerge, Monitor, Network, RefreshCw, RotateCcw, Save, Star, UserCheck, UserRound, XCircle } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLive, useWatchTicket } from "../lib/realtime";
 import { useShortcuts } from "../lib/shortcuts";
@@ -10,7 +10,7 @@ import { Link, useParams } from "react-router";
 import { api, ApiError, displayMessage } from "../api/api";
 import type { TicketDetail, TicketPriority, TicketStatus, UpdateTicket } from "../api/types";
 import { useSession } from "../auth/session";
-import { Dialog, useToast } from "../components/feedback";
+import { Dialog, useConfirm, useToast } from "../components/feedback";
 import {
   Banner, Button, ErrorState, Field, Input, Panel, PriorityBadge, RelTime, Select, Skeleton, StatusBadge, TextArea,
 } from "../components/ui";
@@ -38,6 +38,7 @@ export function TicketWorkspace() {
   const number = Number(useParams().number);
   const { lookups, me, isAdmin } = useSession();
   const toast = useToast();
+  const confirm = useConfirm();
   const now = useNow(15_000);
   const dash = useDashboard();
   const [pollMs, setPollMs] = useState(20_000);
@@ -120,6 +121,35 @@ export function TicketWorkspace() {
     } finally { setSaving(false); }
   };
 
+  /** Close or reopen straight away (after confirming). Unsaved field edits are kept in the form. */
+  const changeStatusNow = async (status: TicketStatus, done: string) => {
+    setSaving(true);
+    try {
+      const updated = await api().updateTicket(t.number, { rowVersion: t.rowVersion, status });
+      if (dirty) { setBase(updated); ticket.setData(updated); setDraft((d) => (d ? { ...d, status: updated.status } : d)); toast.success(done); }
+      else apply(updated, done);
+    } catch (e) {
+      if (e instanceof ApiError && e.isConflict) setConflict("saved");
+      else toast.error(displayMessage(e));
+    } finally { setSaving(false); }
+  };
+  const closeTicket = async () => {
+    const ok = await confirm({
+      title: `Close ${t.displayNumber}?`,
+      body: `${t.requester.name} will be told it's closed. A closed ticket can't be replied to or changed${isAdmin ? "; as an administrator you can reopen it later." : ", and only an administrator can reopen it."}`,
+      confirmLabel: "Close ticket", danger: true,
+    });
+    if (ok) await changeStatusNow("Closed", `${t.displayNumber} closed.`);
+  };
+  const reopenTicket = async () => {
+    const ok = await confirm({
+      title: `Reopen ${t.displayNumber}?`,
+      body: `The ticket goes back to Open in the queue${t.assignee ? `, still assigned to ${t.assignee.name}` : ""}, and ${t.requester.name} is told.`,
+      confirmLabel: "Reopen ticket",
+    });
+    if (ok) await changeStatusNow("Open", `${t.displayNumber} reopened.`);
+  };
+
   const assign = async (assigneeId: number | null) => {
     try {
       // Assignment re-applies on top of the latest version, so it can't silently undo someone else's edit.
@@ -186,7 +216,8 @@ export function TicketWorkspace() {
           {!t.extras.incident && !closed && <Button variant="ghost" icon={<Network />} onClick={() => setLinkIncOpen(true)}>Incident</Button>}
           {t.assignee?.id !== me?.id && !closed && <Button icon={<UserCheck />} onClick={() => void assign(me!.id)}>Assign to me</Button>}
           {!closed && t.status !== "Resolved" && <Button variant="primary" icon={<CheckCircle2 />} onClick={() => setResolveOpen(true)}>Resolve</Button>}
-          {t.status === "Resolved" && <Button icon={<RotateCcw />} onClick={() => { set("status", "Open"); }}>Reopen</Button>}
+          {(t.status === "Resolved" || (closed && isAdmin)) && <Button icon={<RotateCcw />} busy={saving} onClick={() => void reopenTicket()}>Reopen</Button>}
+          {!closed && <Button icon={<XCircle />} busy={saving} onClick={() => void closeTicket()}>Close</Button>}
         </div>
       </div>
 

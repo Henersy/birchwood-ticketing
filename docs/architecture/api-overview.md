@@ -23,6 +23,7 @@ The full, always-current reference is the OpenAPI document at `/openapi/v1.json`
 | POST | `/api/tickets/bulk-assign` | IT | Up to 100 tickets; all or nothing |
 | POST | `/api/tickets/{number}/comments` | Owner or IT | Public reply; IT may set `isInternal` |
 | POST | `/api/tickets/{number}/reopen` | Owner | Within 14 days of resolution |
+| POST | `/api/tickets/{number}/close` | Owner | Requester closes their own ticket (optional reason); IT closes by changing the status. A closed ticket can only be reopened by an administrator |
 | POST | `/api/tickets/{number}/attachments` | Owner or IT | Multipart `file`; IT may set `isInternal` |
 | GET | `/api/attachments/{id}` | Owner or IT | Download (always as a file) |
 | GET | `/api/dashboard` | IT | Counts per view, open P1 list, workload by technician |

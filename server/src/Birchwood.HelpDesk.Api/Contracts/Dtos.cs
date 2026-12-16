@@ -76,6 +76,12 @@ public sealed class ReopenRequest
     [Required, StringLength(2000, MinimumLength = 3)] public string Reason { get; set; } = "";
 }
 
+public sealed class CloseRequest
+{
+    /// <summary>Optional: why the requester is closing it (for example "Fixed after a restart").</summary>
+    [StringLength(2000)] public string? Reason { get; set; }
+}
+
 public sealed record TicketSummaryDto(
     int Number, string DisplayNumber, string Subject,
     TicketStatus Status, string StatusLabel, TicketPriority Priority, string PriorityLabel,

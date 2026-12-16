@@ -6,6 +6,19 @@ tags: [status, testing]
 
 # Test results
 
+## Open and close buttons (16 Dec 2026)
+
+Close and Reopen buttons on the IT ticket page (with confirmation) and Close ticket / Reopen ticket buttons on the employee's ticket page. Local only.
+
+| Suite | Result |
+|---|---|
+| Backend (`dotnet test server`), including the new `Requesters_can_close_their_own_ticket_and_only_their_own` | **176 passed**, 0 failed |
+| Browser, Chromium (`npx playwright test`), including 4 new tests in `e2e/open-close.spec.ts` | **61 passed**, 0 failed |
+| Public demo (`playwright.demo.config.ts`) | **4 passed** |
+| Type check (`tsc -b`) | Pass |
+
+The new browser tests check: IT close with a confirmation (cancel changes nothing); a technician can't reopen a closed ticket but an administrator can; IT reopens a resolved ticket and it is saved straight away; an employee closes their own ticket with a reason that IT then sees; another employee gets 404; an employee reopens a resolved ticket. Firefox, WebKit and Edge were not rerun for this change. Screenshots: `screenshots/phase3/32-it-close-button.png`, `33-it-close-confirm.png`, `34-employee-close-ticket.png`.
+
 ## Phase 3 (11 Dec 2026)
 
 Final runs, on the code committed with this report. Local only: this session can't open `github.io`, so the live Pages site was checked with a static server that behaves like GitHub Pages, not on github.io itself.

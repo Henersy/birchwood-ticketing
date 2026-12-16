@@ -73,6 +73,11 @@ public static class TicketEndpoints
             .Validate<ReopenRequest>().RequireRateLimiting(RateLimitPolicies.Writes)
             .WithSummary("Requester: reopen your own resolved ticket within the reopen window.");
 
+        g.MapPost("/{number:int}/close", (int number, CloseRequest r, TicketService svc, ClaimsPrincipal user, CancellationToken ct) =>
+                svc.CloseAsRequesterAsync(number, r, user.ToCaller(), ct))
+            .Validate<CloseRequest>().RequireRateLimiting(RateLimitPolicies.Writes)
+            .WithSummary("Requester: close your own ticket. IT closes tickets by changing the status.");
+
         g.MapPost("/{number:int}/attachments", async (int number, IFormFile file, [FromForm] bool? isInternal,
                 AttachmentService svc, ClaimsPrincipal user, CancellationToken ct) =>
             {
