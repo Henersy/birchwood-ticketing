@@ -51,4 +51,6 @@ Short records of the main choices. Add new entries at the bottom; mark replaced 
 | 39 | ~~Demo published from a separate `gh-pages` branch~~ (Phase 3). **Superseded by 40** | | |
 | 40 | **Public demo removed; production database set up from SQL scripts** (16 Dec 2026) | The owner asked for the demo to go and the app to be ready for a real database. One front end, no fictional-data code shipped. IT runs `create-database.sql`, `schema.sql` (idempotent migration script) and `app-permissions.sql`; the app never changes the schema in production. Sites are seeded by migration only into an empty table | Keep the demo; let the app migrate on startup (needs schema rights for the app account) |
 
+| 41 | **Public site brought back as an empty preview** (16 Dec 2026) | The owner wants to show the website without the made-up demo people and tickets. Same screens and `DemoApi`, starting empty with placeholder "view as" accounts; still no server calls | No public site; screenshots only |
+
 Related: [Architecture overview](architecture-overview.md), [Security model](security-model.md)

@@ -100,7 +100,7 @@ export interface Dashboard {
 export interface SavedView { id: number; name: string; query: string; createdAt: string; isShared?: boolean; isMine?: boolean; owner?: string }
 
 export interface ClientConfig {
-  authMode: "Development" | "EntraId"; environment: string;
+  authMode: "Development" | "EntraId" | "Demo"; environment: string;
   entra: { tenantId: string; clientId: string; apiScope: string; authority: string } | null;
 }
 export interface DevAccount { email: string; displayName: string; role: Role; roleLabel: string; department: string | null }

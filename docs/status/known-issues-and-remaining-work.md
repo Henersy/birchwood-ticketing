@@ -10,7 +10,7 @@ tags: [status, backlog]
 
 | # | Issue | Impact | Plan |
 |---|---|---|---|
-| 1 | GitHub Pages may still be switched on for the repository, now with nothing to serve | The old address shows GitHub's 404 page | Turn Pages off in repository Settings → Pages (owner only) |
+| 1 | The public preview is a built copy at the root of `main` | Must be rebuilt and copied after front-end changes, or the site falls behind | Steps in the repository README |
 | 2 | When the SLA monitor marks a ticket, a technician saving that ticket at the same moment gets a 409 and must reload | Rare and visible; nothing is lost | Move SLA markers to a separate table if it happens in practice |
 | 3 | Upload scanning is off by default | Relies on server antivirus until configured | Fail-closed command-line scanner is built and tested with a test scanner; configure the company's product at deployment |
 | 4 | Search and duplicate detection use SQL `LIKE` and word overlap | Fine at this scale; may miss reworded duplicates | Full-text index if needed |

@@ -35,7 +35,7 @@ export function Profile() {
           <dt>Name</dt><dd>{me.displayName}</dd>
           <dt>Email</dt><dd>{me.email}</dd>
           <dt>Help Desk role</dt><dd>{me.roleLabel}</dd>
-          <dt>Signed in with</dt><dd>{mode === "EntraId" ? "Microsoft 365 (single sign-on)" : "Development account"}</dd>
+          <dt>Signed in with</dt><dd>{mode === "EntraId" ? "Microsoft 365 (single sign-on)" : mode === "Demo" ? "Preview account" : "Development account"}</dd>
         </dl>
         <p className="muted xsmall" style={{ marginTop: 12 }}>Name and email come from your company account. Roles are managed by IT.</p>
       </Panel>

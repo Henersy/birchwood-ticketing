@@ -6,6 +6,17 @@ tags: [status, testing]
 
 # Test results
 
+## Empty public preview (16 Dec 2026)
+
+The GitHub Pages site is back as an empty preview: no made-up people or tickets, three placeholder views. Local only; github.io can't be reached from the build environment.
+
+| Check | Result |
+|---|---|
+| Preview tests (desktop and phone): labelled, starts empty, only placeholder emails, no API or outside requests, deep links and refresh, submit a ticket, IT sees it, new tab starts empty | 4 passed (vite preview and a GitHub-Pages-like static server) |
+| Every screen opened as Administrator and Employee (32 pages) | No errors |
+| Bug found and fixed: first ticket in an empty preview got an invalid number | Fixed |
+| Production build contains no preview code | Checked |
+
 ## Demo removed, ready for a company database (16 Dec 2026)
 
 Public demo and `DemoApi` removed; the three sites are now seeded by migration `SeedSites` (only into an empty table); new SQL scripts `create-database.sql` and `schema.sql`. Local only.

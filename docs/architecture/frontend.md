@@ -11,6 +11,7 @@ One React + TypeScript app in `web/` serves both the **employee portal** (`/`) a
 | Build | Command | Output | Talks to |
 |---|---|---|---|
 | Development | `npm run dev` | Vite dev server on :5173, `/api` proxied to :5114 | Local API, development sign-in |
+| Public preview | `npm run build:demo` | `web/dist-demo` (GitHub Pages) | Nothing: empty, in the browser |
 | Production | `npm run build` | `server/src/Birchwood.HelpDesk.Api/wwwroot` | The same IIS site's API, Microsoft Entra ID sign-in |
 
 ## Why React, TypeScript and Vite
@@ -75,9 +76,17 @@ Screens only call the `HelpDeskApi` interface, implemented by `http.ts`.
   - Below 960 px the sidebar becomes a menu and ticket details stack under the conversation.
   - Below 640 px queues become cards.
 
-## No public demo (16 Dec 2026)
+## Public preview (16 Dec 2026)
 
-The GitHub Pages demo and its in-browser `DemoApi` were removed. There is one front end, and it always talks to the API on the same site. Earlier versions are kept on the `backup/` branches.
+The GitHub Pages site is an **empty preview**: the same screens, backed by an in-browser `DemoApi` (`api/demo.ts`) that starts with no people, tickets, incidents, assets or templates. It holds only the app's built-in settings (the three sites, categories, SLA defaults, request types, one default schedule) and three placeholder views: Preview Administrator, Preview Technician and Preview Employee (`@preview.invalid`). Whatever a visitor enters stays in that tab's `sessionStorage`. It never calls a server (tested).
+
+| | GitHub Pages preview | Internal application |
+|---|---|---|
+| Data | Empty; visitor's entries in that tab only | SQL Server |
+| Server calls | None (tested: no `/api` calls, nothing leaves the page) | Same-origin API |
+| Sign-in | "View as" picker, labelled Preview | Entra ID |
+
+Built with `npm run build:demo` into `web/dist-demo`, copied to the root of `main`. The production build doesn't contain the preview code (checked by searching the built files).
 
 ## Phase 3 screens and components
 

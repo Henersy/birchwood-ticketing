@@ -1,11 +1,11 @@
 import { AlertTriangle, LogIn, ShieldCheck } from "lucide-react";
 import { Avatar, Banner, Button } from "../components/ui";
 import { logoUrl } from "../components/shell";
-import { useSession } from "./session";
+import { IS_DEMO, useSession } from "./session";
 
 export function SignIn() {
   const { mode, accounts, signIn, error } = useSession();
-  const picker = mode === "Development";
+  const picker = mode === "Development" || mode === "Demo";
   return (
     <div className="signin">
       <div className="signin-card">
@@ -13,10 +13,15 @@ export function SignIn() {
           <img src={logoUrl} alt="Birchwood Foods" />
           <h1 style={{ marginTop: 12 }}>IT Help Desk</h1>
           <p className="muted" style={{ marginTop: 4 }}>
-            {picker ? "Choose a fictional account to continue." : "Sign in with your Birchwood Microsoft 365 account."}
+            {mode === "Demo" ? "Choose which view to preview." : picker ? "Choose a fictional account to continue." : "Sign in with your Birchwood Microsoft 365 account."}
           </p>
         </header>
         <div className="stack" style={{ padding: "16px 24px 24px" }}>
+          {IS_DEMO && (
+            <Banner kind="info" title="Preview.">
+              This is an empty preview of the help desk. It isn't connected to the company system, and anything you enter stays in this browser tab only.
+            </Banner>
+          )}
           {mode === "Development" && (
             <Banner kind="warn" icon={<AlertTriangle aria-hidden />} title="Development sign-in.">
               Fictional accounts only. This option does not exist in production, where everyone signs in with Microsoft.

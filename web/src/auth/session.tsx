@@ -2,6 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { setApi, type HelpDeskApi } from "../api/api";
 import type { ClientConfig, DevAccount, Lookups, Me } from "../api/types";
 
+export const IS_DEMO = import.meta.env.VITE_APP_MODE === "demo";
+
 type Mode = ClientConfig["authMode"];
 type Status = "loading" | "signedOut" | "signedIn" | "error";
 
@@ -12,7 +14,7 @@ interface Session {
   me: Me | null;
   lookups: Lookups | null;
   error: string | null;
-  /** Development only: the fictional accounts to choose from. */
+  /** Development/demo only: the fictional accounts to choose from. */
   accounts: DevAccount[];
   signIn: (email?: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -23,9 +25,10 @@ interface Session {
 
 const SessionContext = createContext<Session | null>(null);
 
-// Development keeps only the chosen fictional email for this tab (not a credential: the server accepts the
+// Development and demo keep only the chosen fictional email for this tab (not a credential: the server accepts the
 // development header only when development sign-in is enabled, which it refuses in production).
 const DEV_KEY = "bw.dev.user";
+const DEMO_KEY = "bw.demo.user";
 
 interface Backend {
   api: HelpDeskApi;
@@ -35,6 +38,20 @@ interface Backend {
 }
 
 async function createBackend(onUnauthorized: () => void): Promise<{ mode: Mode; environment: string; accounts: DevAccount[]; backend: Backend }> {
+  if (IS_DEMO) {
+    const { DemoApi, demoAccounts } = await import("../api/demo");
+    const demo = new DemoApi(() => sessionStorage.getItem(DEMO_KEY));
+    return {
+      mode: "Demo", environment: "Demo", accounts: demoAccounts(),
+      backend: {
+        api: demo,
+        restore: async () => !!sessionStorage.getItem(DEMO_KEY),
+        signIn: async (email) => { if (!email) return false; sessionStorage.setItem(DEMO_KEY, email); return true; },
+        signOut: async () => sessionStorage.removeItem(DEMO_KEY),
+      },
+    };
+  }
+
   const { HttpApi, fetchClientConfig, fetchDevAccounts } = await import("../api/http");
   const config = await fetchClientConfig();
 

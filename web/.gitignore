@@ -1,4 +1,5 @@
 .e2e-state/
+dist-demo/
 dist/
 e2e/.artifacts/
 e2e/fixtures/

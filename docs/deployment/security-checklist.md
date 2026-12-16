@@ -41,6 +41,6 @@ Ticked items are done in the code and verified by automated tests ([Test results
 - [ ] Logs collected centrally (Windows Event Log / SIEM) and the audit log retention period agreed
 - [ ] Backups encrypted and restore tested
 - [ ] Penetration test or security review before company-wide rollout
-- [ ] Production work moved to a **private** repository; GitHub Pages turned off (the demo was removed on 16 Dec 2026)
+- [ ] Production work moved to a **private** repository; GitHub Pages preview kept empty (no company data) or turned off
 
 Related: [Security model](../architecture/security-model.md), [Production readiness checklist](production-readiness-checklist.md)

@@ -6,7 +6,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { api, displayMessage } from "../api/api";
 import type { Availability, Dashboard } from "../api/types";
-import { useSession } from "../auth/session";
+import { IS_DEMO, useSession } from "../auth/session";
 import { Dialog, useToast } from "../components/feedback";
 import { AppShell, type NavGroup } from "../components/shell";
 import { Button, Select } from "../components/ui";
@@ -143,6 +143,7 @@ function AvailabilityPicker({ onChanged }: { onChanged: () => void }) {
 
 function LiveStatus() {
   const { status } = useRealtime();
+  if (IS_DEMO) return null;
   const label = status === "live" ? "Live updates on" : status === "connecting" ? "Connecting to live updates" : "Live updates unavailable: refreshing every 30 seconds";
   return <span className="hide-sm" title={label} aria-label={label} data-testid="live-status" data-status={status}><span className={["live-dot", status === "live" && "live"].filter(Boolean).join(" ")} /></span>;
 }

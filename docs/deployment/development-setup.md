@@ -76,6 +76,7 @@ Other commands:
 | Command | What it does |
 |---|---|
 | `npm run build` | Builds the real app into the API's `wwwroot` (served by the API at the same address) |
+| `npm run build:demo` | Builds the empty public preview into `dist-demo/` (no API calls). Test it with `npx playwright test -c playwright.demo.config.ts` |
 | `npx tsc -b` | Type check |
 
 To fill a local API with realistic fictional tickets (it refuses anything but localhost):

@@ -10,7 +10,8 @@ import type {
 
 /**
  * Everything the screens need from the back end. Two implementations:
- * HttpApi talks to the ASP.NET Core API; screens only ever use this interface.
+ * HttpApi (the real ASP.NET Core API) and DemoApi (fictional data in the browser, GitHub Pages only).
+ * Screens only ever talk to this interface, so the demo cannot drift into calling a real server.
  */
 export interface HelpDeskApi {
   me(): Promise<Me>;
@@ -50,7 +51,7 @@ export interface HelpDeskApi {
   adminSettings(): Promise<AdminSettings>;
 
   // ---------- Phase 3 ----------
-  /** Token for the real-time hub (null: no real-time connection). */
+  /** Token for the real-time hub (null: no real-time connection, e.g. the demo). */
   hubToken(): Promise<string | null>;
   saveView(name: string, query: string, isShared?: boolean): Promise<SavedView>;
   team(): Promise<Technician[]>;
