@@ -80,7 +80,7 @@ public class Phase3TicketTests(TestApp app) : IClassFixture<TestApp>
     [Fact]
     public async Task Merging_needs_confirmation_across_requesters_and_never_reveals_the_other_employee()
     {
-        var keep = await Create(People.Dana, Ticket("ERP is down in Plant 1"));
+        var keep = await Create(People.Dana, Ticket("ERP is down in Columbus"));
         var dup = await Create(People.Chris, Ticket("Can't log in to ERP", locationId: 3));
         var jordan = app.As(People.Jordan);
 
@@ -305,7 +305,7 @@ public class Phase3TicketTests(TestApp app) : IClassFixture<TestApp>
         var t = await (await own.As(People.Dana).PostJsonAsync("/api/tickets", Ticket("Label printer jammed"))).ReadAsync<TicketDetailDto>();
         Assert.Null(t.Assignee); // automatic assignment is off by default
 
-        // Jordan has printer skills and is at Plant 1; mark him Away and Sam should come first.
+        // Jordan has printer skills and is at Columbus; mark him Away and Sam should come first.
         var s1 = await (await own.As(People.Jordan).GetAsync($"/api/tickets/{t.Number}/suggestions")).ReadAsync<List<AssignmentSuggestionDto>>();
         Assert.Equal("Jordan Lee", s1[0].Technician.Name);
         (await own.As(People.Jordan).PutAsync("/api/me/availability", JsonBody(new { availability = "Away" }))).EnsureSuccessStatusCode();
@@ -367,7 +367,7 @@ public class Phase3TicketTests(TestApp app) : IClassFixture<TestApp>
     [Fact]
     public async Task Shared_team_views_are_visible_to_IT_but_only_the_owner_or_an_admin_deletes_them()
     {
-        var v = await (await app.As(People.Jordan).PostJsonAsync("/api/saved-views", new { name = "Plant 1 printers", query = "locationId=1&categoryId=2&tag=zebra", isShared = true }))
+        var v = await (await app.As(People.Jordan).PostJsonAsync("/api/saved-views", new { name = "Columbus printers", query = "locationId=1&categoryId=2&tag=zebra", isShared = true }))
             .ReadAsync<SavedViewV2Dto>();
         var samViews = await (await app.As(People.Sam).GetAsync("/api/saved-views")).ReadAsync<List<SavedViewV2Dto>>();
         Assert.Contains(samViews, x => x.Id == v.Id && x.IsShared && !x.IsMine && x.Owner == "Jordan Lee");

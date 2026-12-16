@@ -85,14 +85,14 @@ public class AdminTests(TestApp app) : IClassFixture<TestApp>
         var jordan = app.As(People.Jordan);
         var asset = await (await jordan.PostJsonAsync("/api/assets", new
         {
-            computerName = "BW-P2-WS-201", assetTag = "BW-000201", manufacturer = "Lenovo", model = "ThinkCentre M70q",
+            computerName = "BW-NOR-WS-201", assetTag = "BW-000201", manufacturer = "Lenovo", model = "ThinkCentre M70q",
             deployedOn = "2019-01-15", warrantyExpiresOn = "2022-01-15", status = "Deployed",
         })).ReadAsync<AssetDto>();
         Assert.True(asset.RefreshEligible);
         Assert.True(asset.WarrantyExpired);
         Assert.Equal(HttpStatusCode.Conflict, (await jordan.PostJsonAsync("/api/assets", new { computerName = "X1", assetTag = "BW-000201" })).StatusCode);
 
-        var t = await Tickets.CreateAsync(app.As(People.Taylor), asset: "BW-P2-WS-201");
+        var t = await Tickets.CreateAsync(app.As(People.Taylor), asset: "BW-NOR-WS-201");
         var detail = await (await jordan.GetAsync($"/api/assets/{asset.Id}")).ReadAsync<AssetDetailDto>();
         Assert.Contains(detail.Tickets, x => x.Number == t.Number);
     }

@@ -15,16 +15,16 @@ public static class DevelopmentSeed
 
     public static readonly (string Local, string Name, AppRole Role, string Dept, string Loc)[] People =
     [
-        ("alex.morgan", "Alex Morgan", AppRole.Administrator, "Information Technology", "Plant 1"),
-        ("jordan.lee", "Jordan Lee", AppRole.ITStaff, "Information Technology", "Plant 1"),
-        ("sam.patel", "Sam Patel", AppRole.ITStaff, "Information Technology", "Plant 2"),
-        ("dana.whitfield", "Dana Whitfield", AppRole.Requester, "Production", "Plant 1"),
-        ("chris.romero", "Chris Romero", AppRole.Requester, "Shipping & Receiving", "Distribution Center"),
-        ("taylor.nguyen", "Taylor Nguyen", AppRole.Requester, "Quality Assurance", "Plant 2"),
+        ("alex.morgan", "Alex Morgan", AppRole.Administrator, "Information Technology", "Columbus"),
+        ("jordan.lee", "Jordan Lee", AppRole.ITStaff, "Information Technology", "Columbus"),
+        ("sam.patel", "Sam Patel", AppRole.ITStaff, "Information Technology", "Norcross"),
+        ("dana.whitfield", "Dana Whitfield", AppRole.Requester, "Production", "Columbus"),
+        ("chris.romero", "Chris Romero", AppRole.Requester, "Shipping & Receiving", "Kenosha"),
+        ("taylor.nguyen", "Taylor Nguyen", AppRole.Requester, "Quality Assurance", "Norcross"),
         // Fictional managers who approve their team's service requests (they are ordinary employees in the app).
-        ("morgan.blake", "Morgan Blake", AppRole.Requester, "Production", "Plant 1"),
-        ("riley.chen", "Riley Chen", AppRole.Requester, "Shipping & Receiving", "Distribution Center"),
-        ("pat.lindqvist", "Pat Lindqvist", AppRole.Requester, "Quality Assurance", "Plant 2"),
+        ("morgan.blake", "Morgan Blake", AppRole.Requester, "Production", "Columbus"),
+        ("riley.chen", "Riley Chen", AppRole.Requester, "Shipping & Receiving", "Kenosha"),
+        ("pat.lindqvist", "Pat Lindqvist", AppRole.Requester, "Quality Assurance", "Norcross"),
     ];
 
     /// <summary>Employee → manager (fictional), used by "Manager approval" stages.</summary>
@@ -39,8 +39,8 @@ public static class DevelopmentSeed
         if (await db.Users.AnyAsync(ct)) return;
         var now = clock.GetUtcNow();
 
-        string[] locations = ["Plant 1", "Plant 2", "Distribution Center"];
-        db.Locations.AddRange(locations.Select((n, i) => new Location { Name = n, Code = $"L{i + 1}", SortOrder = (i + 1) * 10 }));
+        (string Name, string Code)[] locations = [("Columbus", "COL"), ("Norcross", "NOR"), ("Kenosha", "KEN")];
+        db.Locations.AddRange(locations.Select((l, i) => new Location { Name = l.Name, Code = l.Code, SortOrder = (i + 1) * 10 }));
 
         string[] departments =
         [
@@ -75,15 +75,15 @@ public static class DevelopmentSeed
         await db.SaveChangesAsync(ct);
 
         db.Assets.AddRange(
-            new Asset { ComputerName = "BW-P1-LBL-02", AssetTag = "BW-000231", SerialNumber = "DEMO-ZB-1182", Manufacturer = "Zebra", Model = "ZT411",
-                LocationId = locs["Plant 1"].Id, DepartmentId = depts["Production"].Id, Status = AssetStatus.Deployed,
+            new Asset { ComputerName = "BW-COL-LBL-02", AssetTag = "BW-000231", SerialNumber = "DEMO-ZB-1182", Manufacturer = "Zebra", Model = "ZT411",
+                LocationId = locs["Columbus"].Id, DepartmentId = depts["Production"].Id, Status = AssetStatus.Deployed,
                 DeployedOn = new DateOnly(2021, 3, 15), WarrantyExpiresOn = new DateOnly(2024, 3, 15), CreatedAt = now, UpdatedAt = now },
-            new Asset { ComputerName = "BW-P1-WS-114", AssetTag = "BW-000114", SerialNumber = "DEMO-DL-5521", Manufacturer = "Dell", Model = "OptiPlex 7010",
-                AssignedUserId = users[Email("dana.whitfield")].Id, LocationId = locs["Plant 1"].Id, DepartmentId = depts["Production"].Id,
+            new Asset { ComputerName = "BW-COL-WS-114", AssetTag = "BW-000114", SerialNumber = "DEMO-DL-5521", Manufacturer = "Dell", Model = "OptiPlex 7010",
+                AssignedUserId = users[Email("dana.whitfield")].Id, LocationId = locs["Columbus"].Id, DepartmentId = depts["Production"].Id,
                 OperatingSystem = "Windows 11 Enterprise", Status = AssetStatus.Deployed,
                 DeployedOn = new DateOnly(2023, 6, 1), WarrantyExpiresOn = new DateOnly(2026, 6, 1), CreatedAt = now, UpdatedAt = now },
-            new Asset { ComputerName = "BW-DC-HH-07", AssetTag = "BW-000507", SerialNumber = "DEMO-HH-0007", Manufacturer = "Honeywell", Model = "CT45",
-                AssignedUserId = users[Email("chris.romero")].Id, LocationId = locs["Distribution Center"].Id, DepartmentId = depts["Shipping & Receiving"].Id,
+            new Asset { ComputerName = "BW-KEN-HH-07", AssetTag = "BW-000507", SerialNumber = "DEMO-HH-0007", Manufacturer = "Honeywell", Model = "CT45",
+                AssignedUserId = users[Email("chris.romero")].Id, LocationId = locs["Kenosha"].Id, DepartmentId = depts["Shipping & Receiving"].Id,
                 OperatingSystem = "Android 13", Status = AssetStatus.Deployed,
                 DeployedOn = new DateOnly(2024, 1, 10), WarrantyExpiresOn = new DateOnly(2027, 1, 10), CreatedAt = now, UpdatedAt = now });
         await db.SaveChangesAsync(ct);

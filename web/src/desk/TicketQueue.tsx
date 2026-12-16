@@ -403,7 +403,7 @@ export function TicketQueue({ preset }: { preset: Preset }) {
         <div className="stack">
           <p>Saves the current tab, filters, search and sort so you can come back to them.</p>
           <Field label="Name" error={viewError}>
-            {(id, d) => <Input id={id} aria-describedby={d} value={viewName} maxLength={80} autoFocus placeholder="e.g. Plant 1 label printers"
+            {(id, d) => <Input id={id} aria-describedby={d} value={viewName} maxLength={80} autoFocus placeholder="e.g. Columbus label printers"
               onChange={(e) => { setViewName(e.target.value); setViewError(undefined); }} onKeyDown={(e) => { if (e.key === "Enter" && viewName.trim()) void saveView(); }} />}
           </Field>
           <label className="check"><input type="checkbox" checked={viewShared} onChange={(e) => setViewShared(e.target.checked)} />Share with all of IT as a team view</label>

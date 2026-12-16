@@ -38,11 +38,11 @@ test("employee submits a ticket with a screenshot (profile details filled in aut
   await expect(employee.getByRole("heading", { name: "Submit a ticket" })).toBeVisible();
   // Location and department come from the signed-in account.
   await expect(employee.getByLabel("Location")).toHaveValue(/\d+/);
-  await expect(employee.getByLabel("Location").locator("option:checked")).toHaveText("Plant 1");
+  await expect(employee.getByLabel("Location").locator("option:checked")).toHaveText("Columbus");
   await employee.getByLabel("Subject").fill(subject);
   await employee.getByLabel("Description").fill("Labels on the case packer at Line 3 are too faint for the scanners to read. Started after lunch.");
   await employee.getByLabel("Category").selectOption({ label: "Printer / Label Printer" });
-  await employee.getByLabel("Computer name or asset tag").fill("BW-P1-LBL-02");
+  await employee.getByLabel("Computer name or asset tag").fill("BW-COL-LBL-02");
   await employee.getByText("Several people or a whole area can't work normally").click();
   await employee.getByLabel("Production line").fill("Line 3");
   await employee.getByTestId("file-input").setInputFiles(path.join(fixture, "label-photo.png"));

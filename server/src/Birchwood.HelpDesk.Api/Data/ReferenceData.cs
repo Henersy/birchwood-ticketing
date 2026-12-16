@@ -63,7 +63,7 @@ internal static class ReferenceData
         {
             Id = i + 1, Key = t.Key, Name = t.Name, Description = t.Description, Icon = t.Icon, CategoryId = t.CategoryId,
             DefaultImpact = t.Impact, FieldsJson = System.Text.Json.JsonSerializer.Serialize(t.Fields, ServiceCatalogDefaults.JsonOptions),
-            FulfilmentNote = t.Fulfilment, IsActive = true, SortOrder = (i + 1) * 10,
+            FulfilmentNote = t.Fulfilment, IsActive = true, SortOrder = t.SortOrder ?? (i + 1) * 10,
         }));
         var stageId = 0;
         b.Entity<ApprovalStageDefinition>().HasData(catalog.SelectMany((t, i) => t.Stages.Select((st, j) => new ApprovalStageDefinition

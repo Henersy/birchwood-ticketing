@@ -458,3 +458,8 @@ a.list-item:hover { background: var(--surface-hover); text-decoration: none; }
 .adv-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--surface-2); }
 .icon-toggle[aria-pressed="true"] svg { fill: var(--warning); color: var(--warning); }
 .ticket-tags { display: inline-flex; gap: 3px; flex-wrap: wrap; margin-left: 4px; }
+
+/* Multi-choice checklist on request forms (e.g. "Software needed") */
+.check-group { border: 0; padding: 0; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.check-group legend { padding: 0; margin-bottom: 2px; }
+.check-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px 16px; }

@@ -325,12 +325,12 @@ public class WorkspaceTests
     {
         await using var app = new TestApp();
         var jordan = app.As(People.Jordan);
-        var created = await (await jordan.PostJsonAsync("/api/saved-views", new { name = "Plant 1 printers", query = "?locationId=1&categoryId=2&sort=priority" }))
+        var created = await (await jordan.PostJsonAsync("/api/saved-views", new { name = "Columbus printers", query = "?locationId=1&categoryId=2&sort=priority" }))
             .ReadAsync<SavedViewDto>();
         Assert.Equal("categoryId=2&locationId=1&sort=priority", created.Query);
 
         Assert.Equal(HttpStatusCode.BadRequest, (await jordan.PostJsonAsync("/api/saved-views", new { name = "Bad", query = "assignee=me&admin=true" })).StatusCode);
-        Assert.Equal(HttpStatusCode.Conflict, (await jordan.PostJsonAsync("/api/saved-views", new { name = "Plant 1 printers", query = "view=open" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await jordan.PostJsonAsync("/api/saved-views", new { name = "Columbus printers", query = "view=open" })).StatusCode);
         Assert.Empty(await (await app.As(People.Sam).GetAsync("/api/saved-views")).ReadAsync<List<SavedViewDto>>());
         Assert.Equal(HttpStatusCode.NotFound, (await app.As(People.Sam).DeleteAsync($"/api/saved-views/{created.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await app.As(People.Dana).GetAsync("/api/saved-views")).StatusCode);

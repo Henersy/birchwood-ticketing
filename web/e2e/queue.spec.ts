@@ -11,7 +11,7 @@ let numbers: number[] = [];
 test.beforeAll(async () => {
   const emp = await apiAs(EMPLOYEE2);
   const lookups = await (await emp.get("/api/lookups")).json();
-  const dc = lookups.locations.find((l: { name: string }) => l.name === "Distribution Center").id;
+  const dc = lookups.locations.find((l: { name: string }) => l.name === "Kenosha").id;
   numbers = [];
   for (const [i, s] of ["Dock 4 handheld scanner", "Dock 5 handheld scanner", "Dock 6 handheld scanner"].entries()) {
     const t = await (await emp.post("/api/tickets", { data: { subject: `${s} offline ${tag}`, description: "Fictional.", categoryId: lookups.categories[2].id,
@@ -69,20 +69,20 @@ test("saved views keep a technician's filters and are private to them", async ({
   const page = await session(browser, TECH);
   await page.goto("/desk/tickets?locationId=3&priority=P2High");
   await page.getByRole("button", { name: "Save view" }).click();
-  await page.getByRole("dialog").getByLabel("Name").fill(`DC high ${tag}`);
+  await page.getByRole("dialog").getByLabel("Name").fill(`Kenosha high ${tag}`);
   await page.getByRole("dialog").getByRole("button", { name: "Save view" }).click();
   await expect(page.locator(".toast-success").last()).toContainText("Saved view");
   await expect(page.getByRole("button", { name: "Delete view" })).toBeVisible();   // the current filters now match the saved view
   await page.goto("/desk/tickets");
-  await page.getByLabel("Saved views").selectOption({ label: `DC high ${tag}` });
+  await page.getByLabel("Saved views").selectOption({ label: `Kenosha high ${tag}` });
   await expect(page).toHaveURL(/locationId=3/);
   await expect(page).toHaveURL(/priority=P2High/);
   const other = await apiAs(TECH2);
   const theirs = await (await other.get("/api/saved-views")).json();
-  expect(theirs.some((v: { name: string }) => v.name === `DC high ${tag}`)).toBe(false);
+  expect(theirs.some((v: { name: string }) => v.name === `Kenosha high ${tag}`)).toBe(false);
   await page.getByRole("button", { name: "Delete view" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete view" }).click();
-  await expect(page.getByLabel("Saved views").locator("option", { hasText: `DC high ${tag}` })).toHaveCount(0);
+  await expect(page.getByLabel("Saved views").locator("option", { hasText: `Kenosha high ${tag}` })).toHaveCount(0);
 });
 
 test("overview metrics come from the server and match the queue", async ({ browser }) => {

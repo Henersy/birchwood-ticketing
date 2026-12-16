@@ -47,8 +47,15 @@ public sealed class ApprovalService(HelpDeskDbContext db, TicketService tickets,
         var errors = new List<string>();
         foreach (var f in fields)
         {
-            var max = f.Type == "textarea" ? 2000 : 200;
+            var max = f.Type is "textarea" or "multi" ? 2000 : 200;
             var value = TextInput.Clean(r.Answers.GetValueOrDefault(f.Key), max);
+            if (f.Type == "multi" && value is not null)
+            {
+                // Several options, one per line. Every one must be an offered option; stored as a readable list.
+                var picked = value.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct().ToList();
+                if (picked.Any(p => f.Options?.Contains(p) != true)) errors.Add($"{f.Label}: choose from the options.");
+                value = picked.Count == 0 ? null : string.Join(", ", picked);
+            }
             if (f.Type == "checkbox") value = value is "true" or "on" or "yes" ? "Yes" : "No";
             if (f.Type == "select" && value is not null && f.Options?.Contains(value) != true) errors.Add($"{f.Label}: choose one of the options.");
             if (f.Type == "date" && value is not null && !DateOnly.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, out _))
@@ -259,15 +266,16 @@ public sealed class ApprovalService(HelpDeskDbContext db, TicketService tickets,
     {
         var t = await db.ServiceRequestTypes.Include(x => x.Stages).FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw AppProblemException.NotFound("Request type");
         await TicketService.EnsureActiveAsync(db.TicketCategories, r.CategoryId, "Category", ct);
-        string[] types = ["text", "textarea", "select", "date", "checkbox"];
+        string[] types = ["text", "textarea", "select", "multi", "date", "checkbox"];
         var fields = new List<CatalogField>();
         foreach (var f in r.Fields)
         {
             var key = TextInput.Required(f.Key, 40, "Field key");
             if (!key.All(ch => char.IsLetterOrDigit(ch) || ch == '_')) throw AppProblemException.BadRequest($"Field key \"{key}\" can only contain letters, digits and _.");
             if (!types.Contains(f.Type)) throw AppProblemException.BadRequest($"Field type must be one of {string.Join(", ", types)}.");
-            var options = f.Type == "select" ? f.Options?.Select(o => TextInput.Clean(o, 100)).OfType<string>().Distinct().Take(30).ToArray() : null;
-            if (f.Type == "select" && (options is null || options.Length == 0)) throw AppProblemException.BadRequest($"\"{f.Label}\" needs at least one option.");
+            var hasOptions = f.Type is "select" or "multi";
+            var options = hasOptions ? f.Options?.Select(o => TextInput.Clean(o, 100)).OfType<string>().Distinct().Take(30).ToArray() : null;
+            if (hasOptions && (options is null || options.Length == 0)) throw AppProblemException.BadRequest($"\"{f.Label}\" needs at least one option.");
             fields.Add(new CatalogField(key, TextInput.Required(f.Label, 150, "Field label"), f.Type, f.Required, options, TextInput.Clean(f.Help, 300)));
         }
         if (fields.Select(f => f.Key).Distinct().Count() != fields.Count) throw AppProblemException.BadRequest("Field keys must be unique.");

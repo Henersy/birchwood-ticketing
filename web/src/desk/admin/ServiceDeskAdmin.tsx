@@ -304,11 +304,14 @@ function RequestTypeDialog({ t, onClose, onSaved }: { t: RequestTypeAdmin | null
   const save = async () => {
     if (!f.name.trim()) { setError("Enter a name."); return; }
     if (f.stages.some((s) => !s.name.trim())) { setError("Give every approval step a name."); return; }
+    const fields = f.fields.map((x) => (x.options ? { ...x, options: x.options.map((o) => o.trim()).filter(Boolean) } : x));
+    const empty = fields.find((x) => (x.type === "select" || x.type === "multi") && !x.options?.length);
+    if (empty) { setError(`“${empty.label}” needs at least one choice.`); return; }
     if (f.stages.some((s) => s.approverKind === "SpecificUser" && !s.approver)) { setError("Choose the person for each 'specific person' step."); return; }
     setBusy(true);
     try {
       await api().adminSaveRequestType(t.item.id, {
-        name: f.name.trim(), description: f.description.trim(), categoryId: f.categoryId, isActive: f.isActive, fulfilmentNote: f.fulfilmentNote.trim() || null, fields: f.fields,
+        name: f.name.trim(), description: f.description.trim(), categoryId: f.categoryId, isActive: f.isActive, fulfilmentNote: f.fulfilmentNote.trim() || null, fields,
         stages: f.stages.map((s) => ({ name: s.name.trim(), approverKind: s.approverKind, approverUserId: s.approverKind === "SpecificUser" ? s.approver?.id ?? null : null })),
       });
       toast.success("Request type saved."); await onSaved();
@@ -326,9 +329,17 @@ function RequestTypeDialog({ t, onClose, onSaved }: { t: RequestTypeAdmin | null
         </div>
         <Field label="Description shown to employees">{(id) => <TextArea id={id} rows={2} maxLength={500} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />}</Field>
         <Field label="Note for IT" optional hint="Shown to technicians on the ticket, e.g. a checklist.">{(id, d) => <TextArea id={id} aria-describedby={d} rows={2} maxLength={2000} value={f.fulfilmentNote} onChange={(e) => setF({ ...f, fulfilmentNote: e.target.value })} />}</Field>
-        <div>
-          <h3 className="small" style={{ marginBottom: 4 }}>Form fields</h3>
-          <p className="muted xsmall">{f.fields.map((x) => `${x.label}${x.required ? " *" : ""}`).join(" · ") || "None"}</p>
+        <div className="stack">
+          <div>
+            <h3 className="small" style={{ marginBottom: 4 }}>Form fields</h3>
+            <p className="muted xsmall">{f.fields.map((x) => `${x.label}${x.required ? " *" : ""}`).join(" · ") || "None"}</p>
+          </div>
+          {f.fields.filter((x) => x.type === "select" || x.type === "multi").map((x) => (
+            <Field key={x.key} label={`Choices for “${x.label}”`} hint={x.type === "multi" ? "One per line. Employees can tick several." : "One per line. Employees pick one."}>
+              {(id, d) => <TextArea id={id} aria-describedby={d} rows={Math.min(8, Math.max(3, (x.options?.length ?? 0) + 1))} value={(x.options ?? []).join("\n")}
+                onChange={(e) => setF({ ...f, fields: f.fields.map((y) => (y.key === x.key ? { ...y, options: e.target.value.split("\n") } : y)) })} />}
+            </Field>
+          ))}
         </div>
         <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0 }}>
           <legend className="small" style={{ fontWeight: 600, marginBottom: 6 }}>Approval steps (in order)</legend>

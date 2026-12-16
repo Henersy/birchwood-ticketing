@@ -23,7 +23,7 @@ public static class ServiceCatalogDefaults
 
     public sealed record Stage(string Name, ApproverKind Kind);
     public sealed record TypeDef(string Key, string Name, string Description, string Icon, int CategoryId, BusinessImpact Impact,
-        CatalogField[] Fields, Stage[] Stages, string Fulfilment);
+        CatalogField[] Fields, Stage[] Stages, string Fulfilment, int? SortOrder = null);
 
     private static readonly Stage Manager = new("Manager approval", ApproverKind.Manager);
     private const string Manual = "IT completes this request by hand after any approvals. The help desk never changes accounts, permissions or devices on its own.";
@@ -77,5 +77,28 @@ public static class ServiceCatalogDefaults
             [new("device", "Device type", "select", true, ["Company phone", "Tablet", "Handheld scanner"]),
              new("apps", "Apps or email needed", "textarea")],
             [Manager], Manual),
+        // Mirrors the paper IT Personnel Change Form. The software list holds placeholders: the real list is company information,
+        // so an Administrator enters it in Administration > Request types (stored in the database, not in this public code).
+        new("it-change-form", "IT Personnel Change Form", "New hire, position change, location change or termination. Fill in the form, or attach a scan or photo of the signed paper form.",
+            "clipboard-list", 6, BusinessImpact.GeneralRequest,
+            [new("changeType", "Type of change", "select", true, ["New hire", "Position change", "Location change", "Termination"]),
+             new("effectiveDate", "Effective date of change", "date", true),
+             new("employeeName", "Employee name", "text", true),
+             new("department", "Department / position", "text"),
+             new("division", "Division / location", "select", false, ["Columbus", "Norcross", "Kenosha"]),
+             new("terminationDate", "Termination: access ends on", "date", Help: "Terminations only."),
+             new("copyFrom", "Existing or past employee to duplicate", "text", Help: "New hire or position change only. Name, and their department and location if different."),
+             new("computer", "Computer needs", "select", false, ["Existing computer", "New desktop", "New laptop", "No computer needed"]),
+             new("existingComputer", "Existing computer (shared or previous user)", "text"),
+             new("phone", "Telephone needs", "select", false, ["None", "Existing phone", "New desk phone", "New PTT / cell / smartphone", "Existing radio or cell phone", "Voice mail only"],
+                 Help: "New devices can take up to 20 days."),
+             new("extension", "Phone extension or radio / cell number", "text"),
+             new("software", "Software needed", "multi", false, ["Microsoft Office", "VPN", "ERP", "Timekeeping", "Quality system", "Maintenance system (EAM)", "Other (list below)"],
+                 Help: "Check all that apply."),
+             new("softwareOther", "Other software, or EAM license type", "text"),
+             new("hrManager", "Human resources manager", "text"),
+             new("supervisor", "Supervisor", "text")],
+            [], "Account creation and changes take 5 to 10 days to complete; new phones up to 20 days. Attach the signed form if you have it. " +
+                "IT checks it and makes every change by hand. The help desk never changes accounts or devices on its own.", SortOrder: 5),
     ];
 }

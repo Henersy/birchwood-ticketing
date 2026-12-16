@@ -30,7 +30,7 @@ public class IncidentAndApprovalTests(TestApp app) : IClassFixture<TestApp>
         var inc = await Declare(new
         {
             title = "ERP unavailable at all sites", description = "Order entry and shipping confirmations failing.", isMajor = true, priority = "P1Critical",
-            categoryId = 9, locationIds = new[] { 1, 3 }, affectedProductionLines = "Line 3, Dock doors", businessImpact = "Shipping stopped at the DC",
+            categoryId = 9, locationIds = new[] { 1, 3 }, affectedProductionLines = "Line 3, Dock doors", businessImpact = "Shipping stopped at Kenosha",
             ticketNumbers = new[] { dana.Number },
         });
         Assert.StartsWith("INC-", inc.Summary.DisplayNumber, StringComparison.Ordinal);
@@ -68,7 +68,7 @@ public class IncidentAndApprovalTests(TestApp app) : IClassFixture<TestApp>
     [Fact]
     public async Task Incident_lifecycle_requires_resolution_summary_and_review_and_detects_concurrent_edits()
     {
-        var inc = await Declare(new { title = "Zebra printers offline in Plant 2", description = "All label printers lost network.", isMajor = true, locationIds = new[] { 2 } });
+        var inc = await Declare(new { title = "Zebra printers offline in Norcross", description = "All label printers lost network.", isMajor = true, locationIds = new[] { 2 } });
         var n = inc.Summary.Number;
         var jordan = app.As(People.Jordan);
         var sam = app.As(People.Sam);
@@ -99,13 +99,49 @@ public class IncidentAndApprovalTests(TestApp app) : IClassFixture<TestApp>
         (await (await app.As(People.Dana).GetAsync("/api/catalog")).ReadAsync<List<CatalogItemDto>>()).Single(i => i.Key == key);
 
     [Fact]
-    public async Task Catalog_has_the_twelve_request_types_with_their_own_fields()
+    public async Task Catalog_has_the_request_types_with_their_own_fields()
     {
         var items = await (await app.As(People.Taylor).GetAsync("/api/catalog")).ReadAsync<List<CatalogItemDto>>();
-        Assert.Equal(12, items.Count);
+        Assert.Equal(13, items.Count); // the 12 standard requests plus the IT Personnel Change Form
+        Assert.Equal("it-change-form", items[0].Key); // shown first
         Assert.Contains(items, i => i.Key == "offboarding" && i.ApprovalStages.Count == 2);
         Assert.Contains(items, i => i.Key == "password-reset" && i.ApprovalStages.Count == 0);
         Assert.All(items, i => Assert.NotEmpty(i.Fields));
+    }
+
+    [Fact]
+    public async Task IT_change_form_checks_its_answers_and_takes_the_signed_form_as_an_attachment()
+    {
+        var form = await Item("it-change-form");
+        var dana = app.As(People.Dana);
+        object Answers(string software) => new
+        {
+            requestTypeId = form.Id, locationId = 2,
+            answers = new Dictionary<string, string?>
+            {
+                ["changeType"] = "New hire", ["effectiveDate"] = "2026-12-21", ["employeeName"] = "Casey Fictional", ["division"] = "Norcross",
+                ["computer"] = "Existing computer", ["phone"] = "Existing phone", ["extension"] = "1234", ["software"] = software,
+            },
+        };
+
+        // Software must come from the offered list; several are sent one per line.
+        Assert.Equal(HttpStatusCode.BadRequest, (await dana.PostJsonAsync("/api/catalog/requests", Answers("Microsoft Office\nSolitaire"))).StatusCode);
+        // Required: type of change, effective date and employee name.
+        var missing = await dana.PostJsonAsync("/api/catalog/requests", new { requestTypeId = form.Id, locationId = 2, answers = new Dictionary<string, string?> { ["changeType"] = "New hire" } });
+        Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
+
+        var t = await (await dana.PostJsonAsync("/api/catalog/requests", Answers("Microsoft Office\nVPN\nMicrosoft Office"))).ReadAsync<TicketDetailDto>();
+        Assert.Equal("IT Personnel Change Form: New hire", t.Subject);
+        Assert.Contains("Software needed: Microsoft Office, VPN", t.Description, StringComparison.Ordinal);
+        Assert.Contains("Employee name: Casey Fictional", t.Description, StringComparison.Ordinal);
+        Assert.Equal(TicketStatus.Open, t.Status); // no approval stages by default: the signed form is the approval
+
+        // The signed paper form (PDF scan or photo) is attached to the request.
+        byte[] pdf = [.. "%PDF-1.7\n"u8.ToArray(), .. new byte[512]];
+        var up = await dana.PostAsync($"/api/tickets/{t.Number}/attachments", HttpExtensions.File("IT change form - signed.pdf", pdf));
+        Assert.Equal(HttpStatusCode.Created, up.StatusCode);
+        var staffView = await Tickets.GetAsync(app.As(People.Jordan), t.Number);
+        Assert.Contains(staffView.Attachments, a => a.FileName.EndsWith(".pdf", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -259,7 +295,7 @@ public class SlaCalendarTests
     public async Task Business_hours_policies_and_pausing_change_due_dates_but_P1_stays_continuous()
     {
         await using var app = new TestApp();
-        app.Clock.Now = Local(2026, 12, 11, 16); // Friday 4 pm, Plant 1 (default schedule 7:00-17:00 Mon-Fri)
+        app.Clock.Now = Local(2026, 12, 11, 16); // Friday 4 pm, Columbus (default schedule 7:00-17:00 Mon-Fri)
         var admin = app.As(People.Admin);
         var p3 = (await (await admin.GetAsync("/api/admin/sla-policies")).ReadAsync<List<SlaPolicyDto>>()).Single(p => p.Priority == TicketPriority.P3Medium);
         Assert.Equal(SlaCalendarMode.Continuous, p3.CalendarMode); // the demonstration default is round-the-clock
@@ -305,7 +341,7 @@ public class SlaCalendarTests
 
         var night = await (await admin.PostJsonAsync("/api/admin/schedules", new
         {
-            name = "Plant 2 two shifts", timeZone = "America/Chicago", isDefault = false,
+            name = "Norcross two shifts", timeZone = "America/Chicago", isDefault = false,
             days = Enumerable.Range(1, 5).Select(d => new { dayOfWeek = (DayOfWeek)d, startMinute = 5 * 60, endMinute = 23 * 60 }).ToArray(),
         })).ReadAsync<ScheduleDto>();
         (await admin.PutAsync("/api/admin/locations/2/schedule", JsonBody(new { scheduleId = night.Id }))).EnsureSuccessStatusCode();

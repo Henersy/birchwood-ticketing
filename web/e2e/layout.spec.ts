@@ -20,7 +20,7 @@ test.beforeAll(async () => {
 test("employee portal screens fit and work", async ({ browser }, info) => {
   const page = await session(browser, EMPLOYEE, { ...info.project.use });
   for (const [url, heading] of [["/", /Dana/], ["/submit", "Submit a ticket"], ["/tickets", "My tickets"], [`/tickets/${ticket}`, /Layout check/], ["/profile", /Profile|My profile/],
-    ["/request", /Request something/], ["/request/new-employee", /New employee setup/]] as const) {
+    ["/request", /Request something/], ["/request/new-employee", /New employee setup/], ["/request/it-change-form", /IT Personnel Change Form/]] as const) {
     await page.goto(url);
     await expect(page.getByRole("heading", { name: heading }).first()).toBeVisible();
     await noSideScroll(page, url);

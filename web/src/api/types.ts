@@ -220,7 +220,7 @@ export interface IncidentPatch {
   postIncidentReview?: string; reviewCompleted?: boolean;
 }
 
-export interface CatalogField { key: string; label: string; type: "text" | "textarea" | "select" | "date" | "checkbox"; required: boolean; options: string[] | null; help: string | null }
+export interface CatalogField { key: string; label: string; type: "text" | "textarea" | "select" | "multi" | "date" | "checkbox"; required: boolean; options: string[] | null; help: string | null }
 export interface CatalogItem {
   id: number; key: string; name: string; description: string; icon: string | null; categoryId: number; category: string;
   fields: CatalogField[]; approvalStages: string[]; fulfilmentNote: string | null; isActive: boolean;

@@ -17,7 +17,7 @@ import type {
 } from "./types";
 
 const DOMAIN = "birchwood-demo.test";
-const STORE = "bw.demo.state.v3";
+const STORE = "bw.demo.state.v4";
 const ROLE_LABEL: Record<Role, string> = { Requester: "Requester", ITStaff: "IT Staff", Administrator: "Administrator" };
 const STATUS_LABEL: Record<TicketStatus, string> = { Open: "Open", InProgress: "In Progress", WaitingOnRequester: "Waiting on Requester", Resolved: "Resolved", Closed: "Closed" };
 const PRIORITY_LABEL: Record<TicketPriority, string> = { P1Critical: "P1 Critical", P2High: "P2 High", P3Medium: "P3 Medium", P4Low: "P4 Low" };
@@ -64,7 +64,7 @@ function ref(names: string[], production: string[] = [], code = false): Referenc
 }
 
 function seed(): State {
-  const locations = ref(["Plant 1", "Plant 2", "Distribution Center"], [], true);
+  const locations = ref(["Columbus", "Norcross", "Kenosha"], [], true);
   const departments = ref(["Production", "Shipping & Receiving", "Quality Assurance", "Maintenance", "Sanitation", "Warehouse", "Office / Administration", "Sales", "Human Resources", "Information Technology"]);
   const categories = ref(["Computer / Laptop", "Printer / Label Printer", "Barcode Scanner", "Production Systems", "Microsoft 365", "Active Directory / Account Access",
     "Network / Wi-Fi", "Security Cameras", "ERP Systems", "Mobile Devices", "Hardware Requests", "Software Requests", "Other"],
@@ -78,7 +78,7 @@ function seed(): State {
     u(4, "dana.whitfield", "Dana Whitfield", "Requester", 1, 1, "Production Supervisor, Line 2", "Ext. 1452"),
     u(5, "chris.romero", "Chris Romero", "Requester", 2, 3, "Shipping Lead", "Ext. 3301"),
     u(6, "taylor.nguyen", "Taylor Nguyen", "Requester", 3, 2, "QA Technician"),
-    u(7, "morgan.blake", "Morgan Blake", "Requester", 1, 1, "Production Manager, Plant 1", "Ext. 1400"),
+    u(7, "morgan.blake", "Morgan Blake", "Requester", 1, 1, "Production Manager, Columbus", "Ext. 1400"),
     u(8, "riley.chen", "Riley Chen", "Requester", 4, 2, "Maintenance Planner"),
   ];
   // Fictional reporting lines used for approvals.
@@ -107,18 +107,18 @@ function seed(): State {
   };
   const tickets: DTicket[] = [
     T(1048, { subject: "Line 2 Zebra label printer printing blank labels, case packing stopped", categoryId: 2, locationId: 1, requesterId: 4, priority: "P1Critical",
-      impact: "ProductionOrShippingStopped", productionLine: "Line 2", asset: "BW-P1-LBL-02", status: "InProgress", assigneeId: 2,
+      impact: "ProductionOrShippingStopped", productionLine: "Line 2", asset: "BW-COL-LBL-02", status: "InProgress", assigneeId: 2,
       description: "The ZT411 on Line 2 started feeding blank labels about 20 minutes ago. Ribbon looks fine. We've stopped case packing until labels print. Restarting the printer didn't help." },
       35 * MIN, [[2, "On my way to Line 2 now. Please keep the printer powered on so I can pull its configuration.", false, 28 * MIN],
         [2, "Print head calibration lost after this morning's sanitation washdown. Bringing a spare ZT411 from IT stores in case recalibration fails.", true, 15 * MIN]]),
     T(1047, { subject: "Shipping dock handheld scanners can't connect to Wi-Fi", categoryId: 3, locationId: 3, requesterId: 5, priority: "P2High",
-      impact: "MultipleEmployeesAffected", asset: "BW-DC-HH-07", status: "Open",
+      impact: "MultipleEmployeesAffected", asset: "BW-KEN-HH-07", status: "Open",
       description: "Three of our Honeywell CT45 scanners at docks 4–6 show 'No network' since shift change. Other devices in the office are fine. We're scanning pallets by hand." }, 70 * MIN),
     T(1046, { subject: "Outlook keeps asking for my password", categoryId: 5, locationId: 1, requesterId: 7, status: "WaitingOnRequester", assigneeId: 3,
       description: "Since yesterday Outlook pops up a sign-in window every few minutes. Teams works fine." },
       26 * HOUR, [[3, "Can you tell me whether this happens on your desk PC, your laptop, or both? And did you change your password recently?", false, 20 * HOUR]]),
-    T(1045, { subject: "QA lab PC very slow when opening batch records", categoryId: 1, locationId: 2, requesterId: 6, asset: "BW-P2-WS-031", status: "Open",
-      description: "Opening a batch record in the quality system takes 2–3 minutes. It used to take a few seconds. The PC is BW-P2-WS-031 in the QA lab." }, 5 * HOUR),
+    T(1045, { subject: "QA lab PC very slow when opening batch records", categoryId: 1, locationId: 2, requesterId: 6, asset: "BW-NOR-WS-031", status: "Open",
+      description: "Opening a batch record in the quality system takes 2–3 minutes. It used to take a few seconds. The PC is BW-NOR-WS-031 in the QA lab." }, 5 * HOUR),
     T(1044, { subject: "Line 4 HMI shows 'Recipe server unavailable'", categoryId: 4, locationId: 2, requesterId: 8, priority: "P2High", impact: "MultipleEmployeesAffected",
       productionLine: "Line 4", status: "InProgress", assigneeId: 2,
       description: "The operator panel on Line 4 can't load recipes from the server. Line is running on the last loaded recipe but changeover at 2 pm will be blocked." },
@@ -168,6 +168,18 @@ function catalogTypes(): DType[] {
   const t = (id: number, key: string, name: string, description: string, icon: string, categoryId: number, impact: BusinessImpact, fields: CatalogField[],
     stages: DType["stages"], fulfilment = MANUAL): DType => ({ id, key, name, description, icon, categoryId, impact, fields, stages, fulfilment, active: true });
   return [
+    t(13, "it-change-form", "IT Personnel Change Form", "New hire, position change, location change or termination. Fill in the form, or attach a scan or photo of the signed paper form.",
+      "clipboard-list", 6, "GeneralRequest",
+      [F("changeType", "Type of change", "select", true, ["New hire", "Position change", "Location change", "Termination"]), F("effectiveDate", "Effective date of change", "date", true),
+        F("employeeName", "Employee name", "text", true), F("department", "Department / position", "text"), F("division", "Division / location", "select", false, ["Columbus", "Norcross", "Kenosha"]),
+        F("terminationDate", "Termination: access ends on", "date", false, null, "Terminations only."),
+        F("copyFrom", "Existing or past employee to duplicate", "text", false, null, "New hire or position change only. Name, and their department and location if different."),
+        F("computer", "Computer needs", "select", false, ["Existing computer", "New desktop", "New laptop", "No computer needed"]), F("existingComputer", "Existing computer (shared or previous user)", "text"),
+        F("phone", "Telephone needs", "select", false, ["None", "Existing phone", "New desk phone", "New PTT / cell / smartphone", "Existing radio or cell phone", "Voice mail only"], "New devices can take up to 20 days."),
+        F("extension", "Phone extension or radio / cell number", "text"),
+        F("software", "Software needed", "multi", false, ["Microsoft Office", "VPN", "ERP", "Timekeeping", "Quality system", "Maintenance system (EAM)", "Other (list below)"], "Check all that apply."),
+        F("softwareOther", "Other software, or EAM license type", "text"), F("hrManager", "Human resources manager", "text"), F("supervisor", "Supervisor", "text")],
+      [], "Account creation and changes take 5 to 10 days to complete; new phones up to 20 days. Attach the signed form if you have it. IT checks it and makes every change by hand. The help desk never changes accounts or devices on its own."),
     t(1, "password-reset", "Password reset help", "Locked out or forgot your password. IT will verify who you are before resetting it.", "key-round", 6, "SingleEmployeeAffected",
       [F("account", "Which account?", "select", true, ["Windows / computer sign-in", "Microsoft 365 email", "ERP", "Other"]),
         F("callback", "Phone number IT can call you back on", "text", true, null, "IT confirms your identity by phone. Never put a password in a ticket.")],
@@ -219,7 +231,7 @@ function seedP3(tickets: DTicket[]): P3 {
     request: { typeId, answers, approvals },
   });
   tickets.push(
-    req(1049, 4, 5, "Software installation: Minitab 22 for Line 2 SPC charts", { software: "Minitab 22", computer: "BW-P1-WS-014", reason: "Statistical process control charts for Line 2 fill weights." },
+    req(1049, 4, 5, "Software installation: Minitab 22 for Line 2 SPC charts", { software: "Minitab 22", computer: "BW-COL-WS-014", reason: "Statistical process control charts for Line 2 fill weights." },
       [{ id: 1, stage: 1, name: "Manager approval", approverId: 7, decision: "Pending", comment: null, decidedAt: null, at: iso(3 * HOUR) }], 3 * HOUR, 12),
     req(1050, 5, 2, "New employee setup: Jamie Ortiz, shipping clerk", { employeeName: "Jamie Ortiz", startDate: new Date(now + 5 * DAY).toISOString().slice(0, 10), jobTitle: "Shipping Clerk",
       needsComputer: "true", needsEmail: "true", systems: "ERP order entry, dock label printer" },
@@ -229,13 +241,13 @@ function seedP3(tickets: DTicket[]): P3 {
   const upd = (id: number, kind: IncidentUpdate["kind"], body: string, isPublic: boolean, author: number | null, ago: number): IncidentUpdate =>
     ({ id, kind, body, isPublic, author: author ? { id: author, name: ["", "Alex Morgan", "Jordan Lee", "Sam Patel"][author] ?? "" } : null, createdAt: iso(ago) });
   const incidents: DIncident[] = [
-    { number: 1002, title: "Distribution Center: handheld scanners losing Wi-Fi at docks 4–6", status: "Identified", isMajor: true, priority: "P2High", ownerId: 3,
+    { number: 1002, title: "Kenosha: handheld scanners losing Wi-Fi at docks 4–6", status: "Identified", isMajor: true, priority: "P2High", ownerId: 3,
       description: "Several CT45 handhelds at docks 4–6 drop off the warehouse Wi-Fi. Pallet scanning is being done by hand.", impact: "Outbound shipping slowed; scanning by hand at three docks.",
       locationIds: [3], lines: "Docks 4–6", startedAt: iso(75 * MIN), eta: new Date(now + 90 * MIN).toISOString(), resolvedAt: null, rootCause: null, resolution: null, review: null, reviewAt: null,
       version: 3, updatedAt: iso(20 * MIN), categoryId: 7,
       timeline: [upd(1, "StatusChanged", "Incident opened (Investigating)", false, 3, 75 * MIN), upd(2, "TicketLinked", "BW-1047 linked", false, 3, 70 * MIN),
         upd(3, "Update", "One wireless access point near dock 5 is offline. A replacement is on its way from IT stores.", true, 3, 40 * MIN),
-        upd(4, "Update", "AP-DC-05 shows PoE fault on switch port 14. Swapping the AP first; will not touch the switch config.", false, 3, 35 * MIN),
+        upd(4, "Update", "AP-KEN-05 shows PoE fault on switch port 14. Swapping the AP first; will not touch the switch config.", false, 3, 35 * MIN),
         upd(5, "StatusChanged", "Status changed to Identified", false, 3, 20 * MIN)] },
     { number: 1001, title: "ERP order entry unavailable for all sites", status: "Closed", isMajor: true, priority: "P1Critical", ownerId: 1,
       description: "Order entry screens timed out at all three sites.", impact: "No new orders entered for 50 minutes; shipping used the paper fallback.",
@@ -1063,7 +1075,12 @@ export class DemoApi implements HelpDeskApi {
     const type = s.p3.types.find((x) => x.id === r.requestTypeId && x.active) ?? fail(400, "Choose a request type.");
     const answers: Record<string, string | null> = {};
     for (const f of type.fields) {
-      const v = (r.answers[f.key] ?? "").toString().trim();
+      let v = (r.answers[f.key] ?? "").toString().trim();
+      if (f.type === "multi" && v) {
+        const picked = [...new Set(v.split("\n").map((x) => x.trim()).filter(Boolean))];
+        if (picked.some((x) => !(f.options ?? []).includes(x))) fail(400, `Choose from the options for “${f.label}”.`);
+        v = picked.join(", ");
+      }
       if (f.required && (!v || (f.type === "checkbox" && v !== "true"))) fail(400, `Please fill in “${f.label}”.`);
       if (f.type === "select" && v && !(f.options ?? []).includes(v)) fail(400, `Choose one of the options for “${f.label}”.`);
       if (/password|passwd|pwd/i.test(f.key) || (/\bpassword\s*[:=]/i.test(v))) fail(400, "Never put a password in a ticket.");

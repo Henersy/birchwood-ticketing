@@ -148,7 +148,7 @@ export function DeclareIncident({ open, onClose, ticketNumbers = [], defaults }:
         {error && <Banner kind="error">{error}</Banner>}
         {ticketNumbers.length > 0 && <p className="small">Links {ticketNumbers.map((n) => `BW-${n}`).join(", ")} to the new incident.</p>}
         <div className="form-grid">
-          <Field label="Title" className="span-2" hint="What's down, where. e.g. “Plant 2 Line 4: recipe server unavailable”">
+          <Field label="Title" className="span-2" hint="What's down, where. e.g. “Norcross Line 4: recipe server unavailable”">
             {(id, d) => <Input id={id} aria-describedby={d} value={title} maxLength={200} autoFocus onChange={(e) => setTitle(e.target.value)} />}
           </Field>
           <Field label="What's happening" className="span-2">{(id) => <TextArea id={id} rows={3} maxLength={8000} value={description} onChange={(e) => setDescription(e.target.value)} />}</Field>

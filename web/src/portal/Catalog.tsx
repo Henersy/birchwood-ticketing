@@ -10,10 +10,11 @@ import { useSession } from "../auth/session";
 import { useToast } from "../components/feedback";
 import { Banner, Button, EmptyState, ErrorState, Field, Input, PageHeader, Panel, Select, Skeleton, TextArea } from "../components/ui";
 import { useAsync, useDocumentTitle } from "../lib/hooks";
+import { FilePicker, uploadAll } from "../tickets/parts";
 
 const ICONS: Record<string, LucideIcon> = {
   "key-round": KeyRound, "user-plus": UserPlus, "user-minus": UserMinus, monitor: Monitor, package: Package, "hard-drive": HardDrive, printer: Printer,
-  "folder-lock": FolderLock, mail: Mail, users: Users, wifi: Wifi, smartphone: Smartphone,
+  "folder-lock": FolderLock, mail: Mail, users: Users, wifi: Wifi, smartphone: Smartphone, "clipboard-list": ClipboardList,
 };
 export const catalogIcon = (name: string | null) => ICONS[name ?? ""] ?? ClipboardList;
 
@@ -69,6 +70,7 @@ function RequestForm({ item }: { item: CatalogItem }) {
   const [locationId, setLocationId] = useState<number | "">(me?.locationId ?? "");
   const [contact, setContact] = useState(me?.phone ?? "");
   const [details, setDetails] = useState("");
+  const [files, setFiles] = useState<File[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -87,7 +89,9 @@ function RequestForm({ item }: { item: CatalogItem }) {
     try {
       const t = await api().submitRequest({ requestTypeId: item.id, locationId: Number(locationId), departmentId: me?.departmentId ?? null, contactInfo: contact.trim() || null,
         details: details.trim() || null, answers: Object.fromEntries(item.fields.map((f) => [f.key, (answers[f.key] ?? "").trim() || null])) });
-      toast.success(item.approvalStages.length ? `${t.displayNumber} submitted. It's waiting for approval.` : `${t.displayNumber} submitted. IT has been notified.`);
+      const failed = await uploadAll(t.number, files, false);
+      if (failed.length) toast.error(`${t.displayNumber} submitted, but some files didn't upload: ${failed.join("; ")}. You can add them on the ticket.`);
+      else toast.success(item.approvalStages.length ? `${t.displayNumber} submitted. It's waiting for approval.` : `${t.displayNumber} submitted. IT has been notified.`);
       navigate(`/tickets/${t.number}`, { replace: true });
     } catch (err) { setFormError(displayMessage(err)); } finally { setBusy(false); }
   };
@@ -104,7 +108,22 @@ function RequestForm({ item }: { item: CatalogItem }) {
         <Panel title="Details" id="req-fields">
           <div className="form-grid">
             {item.fields.map((f) => (
-              f.type === "checkbox" ? (
+              f.type === "multi" ? (
+                <fieldset key={f.key} className="span-2 check-group" aria-invalid={!!errors[f.key] || undefined}>
+                  <legend className="field-label">{f.label}{!f.required && <span className="optional"> (optional)</span>}</legend>
+                  {f.help && <p className="muted xsmall">{f.help}</p>}
+                  <div className="check-grid">
+                    {f.options?.map((o) => {
+                      const picked = (answers[f.key] ?? "").split("\n").filter(Boolean);
+                      return (
+                        <label key={o} className="check"><input type="checkbox" checked={picked.includes(o)}
+                          onChange={(e) => set(f.key, (e.target.checked ? [...picked, o] : picked.filter((x) => x !== o)).join("\n"))} />{o}</label>
+                      );
+                    })}
+                  </div>
+                  {errors[f.key] && <p className="field-error">{errors[f.key]}</p>}
+                </fieldset>
+              ) : f.type === "checkbox" ? (
                 <label key={f.key} className="check span-2"><input type="checkbox" checked={answers[f.key] === "true"} aria-invalid={!!errors[f.key] || undefined}
                   onChange={(e) => set(f.key, e.target.checked ? "true" : "")} />{f.label}{f.required ? "" : ""}</label>
               ) : (
@@ -127,6 +146,9 @@ function RequestForm({ item }: { item: CatalogItem }) {
               {(id) => <TextArea id={id} rows={3} maxLength={4000} value={details} onChange={(e) => setDetails(e.target.value)} />}
             </Field>
           </div>
+        </Panel>
+        <Panel title="Attachments" id="req-files">
+          <FilePicker files={files} onChange={setFiles} label={item.key === "it-change-form" ? "Attach the signed form (scan, PDF or photo)" : "Add files"} />
         </Panel>
         <Panel title="Where are you, and how can IT reach you?" id="req-where">
           <div className="form-grid">

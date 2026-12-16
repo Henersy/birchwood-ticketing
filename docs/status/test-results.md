@@ -6,6 +6,19 @@ tags: [status, testing]
 
 # Test results
 
+## Locations and IT Personnel Change Form (16 Dec 2026)
+
+Sites renamed to Columbus, Norcross and Kenosha (development and demo data; real sites are set in Administration). New catalog request "IT Personnel Change Form", shown first, with the sections of the paper form, a "Software needed" checklist (new `multi` field type) and file attachments on every request form for the signed form. Migration `ItPersonnelChangeForm`. Local only.
+
+| Suite | Result |
+|---|---|
+| Backend, including the new `IT_change_form_checks_its_answers_and_takes_the_signed_form_as_an_attachment` | **177 passed**, 0 failed |
+| Browser, Chromium, including 3 new tests in `e2e/change-form.spec.ts` and the form in the tablet and phone layout checks | **64 passed**, 0 failed |
+| Public demo | **4 passed** |
+| Type check (`tsc -b`) | Pass |
+
+The software choices are placeholders on purpose: the real list is company information and the repository is public. An administrator enters it in Administration > Request types > IT Personnel Change Form > Edit ("Choices for Software needed"), which stores it in the database only. Firefox, WebKit and Edge were not rerun. Screenshots: `screenshots/phase3/35-catalog-with-change-form.png`, `36-it-change-form.png`, `37-mobile-change-form-software.png`.
+
 ## Open and close buttons (16 Dec 2026)
 
 Close and Reopen buttons on the IT ticket page (with confirmation) and Close ticket / Reopen ticket buttons on the employee's ticket page. Local only.

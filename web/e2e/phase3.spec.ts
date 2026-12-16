@@ -85,7 +85,7 @@ test("duplicate detection suggests the employee's own open ticket, never another
 
 test("incident: technician declares a major incident from a ticket, links a second employee's ticket; each employee sees only the public summary", async ({ browser }) => {
   const tag = unique();
-  const a = await newTicket(EMPLOYEE, `ERP order screen frozen at Plant 1 ${tag}`);
+  const a = await newTicket(EMPLOYEE, `ERP order screen frozen at Columbus ${tag}`);
   const b = await newTicket(EMPLOYEE2, `Can't print pick lists, ERP not responding ${tag}`);
   const tech = await session(browser, TECH);
   await tech.goto(`/desk/tickets/${a.number}`);
@@ -108,7 +108,7 @@ test("incident: technician declares a major incident from a ticket, links a seco
   const strip = chris.getByTestId("incident-strip");
   await expect(strip).toContainText(`ERP unavailable at all sites ${tag}`);
   await expect(strip.getByRole("link")).toHaveCount(0);             // no link to the IT incident page
-  await expect(chris.getByText(`ERP order screen frozen at Plant 1 ${tag}`)).toHaveCount(0);   // Dana's ticket isn't shown
+  await expect(chris.getByText(`ERP order screen frozen at Columbus ${tag}`)).toHaveCount(0);   // Dana's ticket isn't shown
   // The incident itself is IT-only.
   const api = await apiAs(EMPLOYEE2);
   expect((await api.get(`/api/incidents/${incNumber}`)).status()).toBe(403);
@@ -137,7 +137,7 @@ test("merge: confirmation is required, the merged ticket points to the kept one,
   expect(JSON.stringify(merged.activity)).toContain("erged");
 
   // Different requesters need explicit confirmation (409 without it).
-  const other = await newTicket(EMPLOYEE2, `Outlook password prompt on DC PC ${tag}`);
+  const other = await newTicket(EMPLOYEE2, `Outlook password prompt on Kenosha PC ${tag}`);
   const r = await api.post(`/api/tickets/${other.number}/merge`, { data: { targetNumber: keep.number, confirmDifferentRequesters: false } });
   expect(r.status()).toBe(409);
   noErrors(tech);
