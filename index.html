@@ -1,58 +1,16 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Birchwood Foods · Submit a Ticket</title>
-  <link rel="icon" href="assets/logo.png" />
-  <link rel="stylesheet" href="styles.css" />
-</head>
-<body>
-  <header class="topbar">
-    <div class="brand">
-      <img src="assets/logo.png" alt="Birchwood Foods" />
-      <div>
-        <h1>IT Help Desk</h1>
-        <p>Having a problem with a computer, printer or account? Let IT know.</p>
-      </div>
-    </div>
-    <div class="top-actions">
-      <a class="btn ghost" id="deskLink" href="it.html" hidden>Go to IT Desk →</a>
-      <div class="user-area" id="userArea"></div>
-    </div>
-  </header>
-
-  <main class="portal">
-    <section class="card">
-      <h2>Submit a ticket</h2>
-      <form id="newForm">
-        <label>What's the problem?<input name="title" required maxlength="120" placeholder="e.g. Label printer on Line 2 won't print" /></label>
-        <label>Details<textarea name="description" rows="5" required placeholder="What happened, when it started, any error message, the computer or printer name…"></textarea></label>
-        <div class="grid2">
-          <label>Category<select name="category" required></select></label>
-          <label>How urgent is it?<select name="priority" required></select></label>
-          <label>Where are you?<select name="location" required></select></label>
-          <label>Best way to reach you<input name="contact" maxlength="80" placeholder="Phone extension or email" /></label>
-        </div>
-        <p class="hint">Use <b>Urgent</b> only when production or shipping is stopped.</p>
-        <div class="dialog-actions"><button class="btn primary" type="submit">Submit Ticket</button></div>
-      </form>
-      <p class="success" id="success" hidden></p>
-    </section>
-
-    <section class="card">
-      <div class="card-head">
-        <h2>My tickets</h2>
-        <label class="inline"><input type="checkbox" id="showClosed" /> Show resolved &amp; closed</label>
-      </div>
-      <div id="myTickets"></div>
-    </section>
-  </main>
-
-  <aside class="drawer" id="drawer" aria-hidden="true"><div class="drawer-inner" id="drawerBody"></div></aside>
-  <div class="scrim" id="scrim"></div>
-
-  <script src="common.js"></script>
-  <script src="portal.js"></script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" type="image/png" href="/birchwood-ticketing/logo.png" />
+    <title>Birchwood Foods IT Help Desk</title>
+    <script type="module" crossorigin src="/birchwood-ticketing/assets/index-C7v57MlA.js"></script>
+    <link rel="stylesheet" crossorigin href="/birchwood-ticketing/assets/index-DsEwjGWe.css">
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>The Birchwood IT Help Desk needs JavaScript. Please call the IT Help Desk instead.</noscript>
+  </body>
 </html>

@@ -86,7 +86,7 @@ Screens only call the `HelpDeskApi` interface. The demo build swaps in `DemoApi`
 | Sign-in | Fictional picker, labeled "Demonstration" | Entra ID |
 | People | `*@birchwood-demo.test` only (tested) | Company accounts |
 
-The demo is built with `npm run build:demo` and published on the `gh-pages` branch (Phase 3); `main` is not used for it. `404.html` is a copy of `index.html`, so deep links and page refreshes work on GitHub Pages (tested with a static server that behaves like Pages).
+The demo is built with `npm run build:demo` and its output is copied to the root of `main` (which GitHub Pages serves) and to the `gh-pages` branch, so the site works whichever branch Pages is set to. `404.html` is a copy of `index.html`, so deep links and page refreshes work on GitHub Pages (tested with a static server that behaves like Pages).
 
 ## Phase 3 screens and components
 
