@@ -251,7 +251,6 @@ a.metric:hover { border-color: var(--border-strong); box-shadow: var(--shadow-sm
 .topbar-search { flex: 1 1 auto; max-width: 420px; }
 .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 6px; }
 .env-badge { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; padding: 3px 8px; border-radius: var(--radius-sm); background: var(--warning-bg); color: var(--warning); border: 1px solid var(--waiting-bd); }
-.env-badge.demo { background: var(--open-bg); color: var(--open-fg); border-color: var(--open-bd); }
 
 .avatar { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--brand-subtle); color: var(--brand); font-size: 11px; font-weight: 700; flex: none; border: 1px solid var(--brand-border); }
 .avatar-sm { width: 22px; height: 22px; font-size: 10px; }

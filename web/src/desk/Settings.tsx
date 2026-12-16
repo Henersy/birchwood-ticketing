@@ -1,7 +1,7 @@
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useState } from "react";
 import { api } from "../api/api";
-import { IS_DEMO, useSession } from "../auth/session";
+import { useSession } from "../auth/session";
 import { Banner, ErrorState, PageHeader, Panel, SkeletonRows } from "../components/ui";
 import { formatBytes } from "../lib/format";
 import { useAsync, useDocumentTitle } from "../lib/hooks";
@@ -47,7 +47,7 @@ export function Settings() {
           <p className="muted small" style={{ marginTop: 10 }}>Saved in this browser only.</p>
         </Panel>
         <MyReplies />
-        {isAdmin && !IS_DEMO && <ServerSettings />}
+        {isAdmin && <ServerSettings />}
       </div>
     </div>
   );

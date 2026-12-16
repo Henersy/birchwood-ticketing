@@ -12,7 +12,6 @@ One React + TypeScript app in `web/` serves both the **employee portal** (`/`) a
 |---|---|---|---|
 | Development | `npm run dev` | Vite dev server on :5173, `/api` proxied to :5114 | Local API, development sign-in |
 | Production | `npm run build` | `server/src/Birchwood.HelpDesk.Api/wwwroot` | The same IIS site's API, Microsoft Entra ID sign-in |
-| Public demo | `npm run build:demo` | `web/dist-demo` (GitHub Pages) | Nothing: fictional data in the browser |
 
 ## Why React, TypeScript and Vite
 
@@ -22,7 +21,7 @@ Version 2 was plain HTML and JavaScript with all state in `localStorage`. Versio
 
 ```
 web/src/
-  api/        types.ts (mirrors the C# DTOs) · api.ts (HelpDeskApi interface, ApiError) · http.ts (real API) · demo.ts (demo only)
+  api/        types.ts (mirrors the C# DTOs) · api.ts (HelpDeskApi interface, ApiError) · http.ts (real API)
   auth/       session.tsx (who is signed in, which back end) · entra.ts (MSAL) · SignIn.tsx
   components/ ui.tsx (buttons, fields, badges, tables, SLA timer, skeletons…) · feedback.tsx (toasts, dialogs, confirm) · shell.tsx · guards.tsx
   tickets/    parts.tsx: conversation, timeline, attachments, composer (shared by portal and desk)
@@ -31,13 +30,12 @@ web/src/
   styles/     tokens.css (colors, light and dark) · base.css · components.css
 ```
 
-Screens only call the `HelpDeskApi` interface. The demo build swaps in `DemoApi`; the production build doesn't contain it, which was checked by searching the built files.
+Screens only call the `HelpDeskApi` interface, implemented by `http.ts`.
 
 ## Sign-in and tokens
 
 - **Production (Entra ID).** MSAL redirect sign-in. Tokens are kept in `sessionStorage` (cleared when the tab closes) and sent as `Authorization: Bearer`. There are no cookies, so cross-site request forgery doesn't apply. The settings come from `GET /api/client-config`, so no tenant or client id is built into the bundle.
 - **Development.** A picker of the fictional seeded accounts. The chosen email is kept in `sessionStorage` and sent as `X-Dev-User`. The server only accepts that header in Development/Testing (see [security model](security-model.md)).
-- **Demo.** The same picker, against `DemoApi`.
 - `localStorage` holds one thing: the theme preference (`bw.pref.theme`). Tickets, people and permissions always come from the server.
 
 ## Permissions in the browser
@@ -47,7 +45,7 @@ Screens only call the `HelpDeskApi` interface. The demo build swaps in `DemoApi`
 ## Keeping data fresh, and concurrent edits
 
 - `useAsync(load, deps, pollMs)` refreshes while the tab is visible (every 30 s for queues and the dashboard, 20 s for an open ticket) and again when the tab becomes visible. Errors during a background refresh keep the last good data.
-- **Real-time (Phase 3).** `lib/realtime.tsx` (`RealtimeProvider`) loads `@microsoft/signalr` on demand and connects to `/hubs/helpdesk` with the same credential as the API (Entra token, or the development user). `useLive(events, reload)` reloads a screen within about half a second of a matching event and returns the polling interval to use: 2 minutes while connected, the normal 20–60 s when not. `useWatchTicket(n)` subscribes to one ticket. The top bar shows the connection state (Live / Updating every few seconds). The demo never connects.
+- **Real-time (Phase 3).** `lib/realtime.tsx` (`RealtimeProvider`) loads `@microsoft/signalr` on demand and connects to `/hubs/helpdesk` with the same credential as the API (Entra token, or the development user). `useLive(events, reload)` reloads a screen within about half a second of a matching event and returns the polling interval to use: 2 minutes while connected, the normal 20–60 s when not. `useWatchTicket(n)` subscribes to one ticket. The top bar shows the connection state (Live / Updating every few seconds).
 - **The ticket workspace never overwrites silently.** Edits are a local draft based on the ticket's `rowVersion`.
   - If a background refresh brings a newer version while there are no edits, the screen updates.
   - If there are edits, a warning banner appears instead and the edits are kept.
@@ -77,16 +75,9 @@ Screens only call the `HelpDeskApi` interface. The demo build swaps in `DemoApi`
   - Below 960 px the sidebar becomes a menu and ticket details stack under the conversation.
   - Below 640 px queues become cards.
 
-## Public demo vs. the real application
+## No public demo (16 Dec 2026)
 
-| | GitHub Pages demo | Internal application |
-|---|---|---|
-| Data | Fictional, `sessionStorage` in that tab | SQL Server |
-| Server calls | None (tested: no request leaves the page, no `/api` calls) | Same-origin API |
-| Sign-in | Fictional picker, labeled "Demonstration" | Entra ID |
-| People | `*@birchwood-demo.test` only (tested) | Company accounts |
-
-The demo is built with `npm run build:demo` and its output is copied to the root of `main` (which GitHub Pages serves) and to the `gh-pages` branch, so the site works whichever branch Pages is set to. `404.html` is a copy of `index.html`, so deep links and page refreshes work on GitHub Pages (tested with a static server that behaves like Pages).
+The GitHub Pages demo and its in-browser `DemoApi` were removed. There is one front end, and it always talks to the API on the same site. Earlier versions are kept on the `backup/` branches.
 
 ## Phase 3 screens and components
 

@@ -76,7 +76,6 @@ Other commands:
 | Command | What it does |
 |---|---|
 | `npm run build` | Builds the real app into the API's `wwwroot` (served by the API at the same address) |
-| `npm run build:demo` | Builds the GitHub Pages demo into `dist-demo/`: fictional data in the browser, no API calls |
 | `npx tsc -b` | Type check |
 
 To fill a local API with realistic fictional tickets (it refuses anything but localhost):
@@ -103,12 +102,6 @@ This runs the desktop suite plus the layout checks at tablet and phone sizes. To
 
 ```bash
 E2E_AFTER_RESTART=1 npx playwright test --project=after-restart
-```
-
-The demo build has its own suite, which starts its own preview server:
-
-```bash
-npx playwright test -c playwright.demo.config.ts
 ```
 
 ## Database changes

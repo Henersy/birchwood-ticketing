@@ -6,6 +6,20 @@ tags: [status, testing]
 
 # Test results
 
+## Demo removed, ready for a company database (16 Dec 2026)
+
+Public demo and `DemoApi` removed; the three sites are now seeded by migration `SeedSites` (only into an empty table); new SQL scripts `create-database.sql` and `schema.sql`. Local only.
+
+| Check | Result |
+|---|---|
+| Fresh database from the scripts with `sqlcmd` (schema run twice) | Passed: 3 sites, 13 request types, 0 people, 0 tickets, audit trigger present |
+| Script bugs found by that run, all fixed | `CREATE INDEX` failing under `sqlcmd` (added the `SET` header); `CREATE TRIGGER` inside `IF` (wrapped in `EXEC`); `PublicUpdatedAt` update compiled before the column existed (wrapped in `EXEC`) |
+| Production mode, least-privilege login, placeholder Entra settings | `/health` 200; `/api/me` and `/api/tickets` 401; `/api/dev/accounts` 404; `X-Dev-User` header ignored (401) |
+| Backend tests (adds `DeploymentScriptTests`: builds a database from the scripts; every migration is in `schema.sql`) | 179 passed |
+| Browser tests, Chromium, fresh database | 64 passed |
+| Persistence after API restart | 1 passed |
+| Firefox, WebKit, Edge | Not rerun |
+
 ## Locations and IT Personnel Change Form (16 Dec 2026)
 
 Sites renamed to Columbus, Norcross and Kenosha (development and demo data; real sites are set in Administration). New catalog request "IT Personnel Change Form", shown first, with the sections of the paper form, a "Software needed" checklist (new `multi` field type) and file attachments on every request form for the signed form. Migration `ItPersonnelChangeForm`. Local only.

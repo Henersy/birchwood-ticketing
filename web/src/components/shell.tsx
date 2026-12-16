@@ -1,7 +1,7 @@
 import { ChevronDown, Headset, LogOut, Menu, Monitor, Moon, Sun, UserRound } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
-import { IS_DEMO, useSession } from "../auth/session";
+import { useSession } from "../auth/session";
 import { getTheme, setTheme, type Theme } from "../lib/prefs";
 import { NotificationBell } from "./NotificationBell";
 import { Avatar } from "./ui";
@@ -44,7 +44,7 @@ export function AppShell({ nav, appName, home, topbar }: { nav: NavGroup[]; appN
           ))}
         </nav>
         <div className="sidebar-footer">
-          {IS_DEMO ? "Demonstration with fictional data" : mode === "Development" ? `Development environment` : `Birchwood Foods · ${environment}`}
+          {mode === "Development" ? `Development environment` : `Birchwood Foods · ${environment}`}
         </div>
       </aside>
       <button type="button" className="scrim" aria-label="Close menu" onClick={() => setOpen(false)} />
@@ -53,8 +53,7 @@ export function AppShell({ nav, appName, home, topbar }: { nav: NavGroup[]; appN
           <button type="button" className="btn btn-ghost btn-icon menu-btn" aria-label="Open menu" aria-expanded={open} onClick={() => setOpen(true)}><Menu /></button>
           {topbar}
           <div className="topbar-right">
-            {IS_DEMO && <span className="env-badge demo" title="Fictional data stored only in this browser">Demo</span>}
-            {!IS_DEMO && mode === "Development" && <span className="env-badge" title="Development sign-in: fictional accounts">Dev</span>}
+            {mode === "Development" && <span className="env-badge" title="Development sign-in: fictional accounts">Dev</span>}
             <NotificationBell />
             <ThemeButton />
             <UserMenu />

@@ -108,6 +108,6 @@ All values seeded by this migration (schedules, holidays, escalation rule, reque
 | P3 Medium | Individual employee issue | 4 h | 3 days | 80% | — |
 | P4 Low | General or non-urgent request | 1 day | 10 days | 80% | — |
 
-Fictional locations, departments, people and assets are added only in Development/Testing (`Data/DevelopmentSeed.cs`, domain `birchwood-demo.test`).
+The three sites (Columbus, Norcross, Kenosha) are added by migration `SeedSites` only when the Locations table is empty. Fictional departments, people and assets are added only in Development/Testing (`Data/DevelopmentSeed.cs`, domain `birchwood-demo.test`).
 
 Related: [Architecture overview](architecture-overview.md), [Backup and restore](../deployment/backup-and-restore.md)

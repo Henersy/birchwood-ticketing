@@ -82,7 +82,8 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
                 defaultValue: new DateTimeOffset(new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)));
 
             // Existing tickets: the public "last updated" time starts as the full one.
-            migrationBuilder.Sql("UPDATE Tickets SET PublicUpdatedAt = UpdatedAt");
+            // EXEC: the column is added just above, so in the idempotent script this must compile at run time.
+            migrationBuilder.Sql("EXEC(N'UPDATE Tickets SET PublicUpdatedAt = UpdatedAt');");
 
             migrationBuilder.AddColumn<string>(
                 name: "RequestDataJson",

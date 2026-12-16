@@ -39,8 +39,7 @@ public static class DevelopmentSeed
         if (await db.Users.AnyAsync(ct)) return;
         var now = clock.GetUtcNow();
 
-        (string Name, string Code)[] locations = [("Columbus", "COL"), ("Norcross", "NOR"), ("Kenosha", "KEN")];
-        db.Locations.AddRange(locations.Select((l, i) => new Location { Name = l.Name, Code = l.Code, SortOrder = (i + 1) * 10 }));
+        // The sites themselves come from the migrations (ReferenceData); only example departments are added here.
 
         string[] departments =
         [

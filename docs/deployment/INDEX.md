@@ -9,6 +9,7 @@ tags: [index, deployment]
 All production steps need company approval first. Everything here uses placeholders; real names and secrets go only on the servers.
 
 - [Development setup](development-setup.md): run the API and tests on a developer PC.
+- [Connect the database](connect-database.md): create the SQL Server database from the scripts, permissions, connection string, upgrades.
 - [IIS deployment](iis-deployment.md): install on Windows Server with IIS and SQL Server.
 - [HTTPS and internal DNS](https-and-internal-dns.md): certificate, binding, DNS name.
 - [Entra ID app registration](entra-id-app-registration.md): single sign-on, roles from groups, Microsoft Graph permissions for later phases.

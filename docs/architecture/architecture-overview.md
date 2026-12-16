@@ -31,7 +31,7 @@ flowchart LR
 | API | `server/src/Birchwood.HelpDesk.Api` | One project, organized by folder: `Domain`, `Data`, `Auth`, `Services`, `Endpoints`, `Contracts`, `Infrastructure` |
 | Tests | `server/tests/Birchwood.HelpDesk.Tests` | Integration tests run the real API against a real SQL Server |
 | Database scripts | `server/scripts/sql` | Backup and restore |
-| Public demo | repository root (`index.html`, `404.html`, `assets/`): the built `web/` demo | Browser-only, fictional data, served by GitHub Pages. Versions 1 and 2 are on the `backup/` branches |
+| Database scripts | `server/scripts/sql/` | `create-database.sql`, `schema.sql` (all migrations, safe to rerun), `app-permissions.sql`. See [Connect the database](../deployment/connect-database.md). Versions 1 and 2 of the app are on the `backup/` branches |
 
 ## A request, step by step
 

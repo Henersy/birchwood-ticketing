@@ -5,13 +5,18 @@ namespace Birchwood.HelpDesk.Api.Data;
 
 /// <summary>
 /// Reference data needed in every environment, applied through migrations.
-/// Locations and departments are company-specific, so they are NOT seeded here: Administrators add them
-/// (the development seed adds fictional ones).
+/// The three Birchwood Foods sites are seeded so a new database is usable straight away; Administrators can rename,
+/// add or deactivate sites. Departments are added by Administrators (the development seed adds example ones).
 /// </summary>
 internal static class ReferenceData
 {
     public static void Seed(ModelBuilder b)
     {
+        b.Entity<Location>().HasData(
+            new Location { Id = 1, Name = "Columbus", Code = "COL", SortOrder = 10 },
+            new Location { Id = 2, Name = "Norcross", Code = "NOR", SortOrder = 20 },
+            new Location { Id = 3, Name = "Kenosha", Code = "KEN", SortOrder = 30 });
+
         b.Entity<Role>().HasData(
             new Role { Id = (int)AppRole.Requester, Name = "Requester", Description = "Submit tickets, view own tickets, upload screenshots, reply to IT." },
             new Role { Id = (int)AppRole.ITStaff, Name = "IT Staff", Description = "View and work all tickets, assign, internal notes, resolve, view assets." },

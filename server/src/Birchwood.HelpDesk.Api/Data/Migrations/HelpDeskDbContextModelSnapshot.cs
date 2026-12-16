@@ -849,6 +849,32 @@ namespace Birchwood.HelpDesk.Api.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("Locations");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Code = "COL",
+                            IsActive = true,
+                            Name = "Columbus",
+                            SortOrder = 10
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Code = "NOR",
+                            IsActive = true,
+                            Name = "Norcross",
+                            SortOrder = 20
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Code = "KEN",
+                            IsActive = true,
+                            Name = "Kenosha",
+                            SortOrder = 30
+                        });
                 });
 
             modelBuilder.Entity("Birchwood.HelpDesk.Api.Domain.Notification", b =>

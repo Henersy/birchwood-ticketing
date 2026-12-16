@@ -1,13 +1,13 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "../api/api";
-import { IS_DEMO, useSession } from "../auth/session";
+import { useSession } from "../auth/session";
 
 /**
  * Real-time updates over the ASP.NET Core SignalR hub (/hubs/helpdesk).
  *
  * The hub only ever says *that* something changed ("ticketChanged {number}"); screens then reload through the normal
  * REST API, which re-checks permissions. So a message can never leak data, and if the connection is down (proxy
- * without WebSockets, server restart, the demo) screens keep working on their polling timers.
+ * without WebSockets, server restart) screens keep working on their polling timers.
  */
 export type RealtimeEvent = "ticketChanged" | "myTicketChanged" | "incidentChanged" | "notification" | "approvalsChanged";
 export type RealtimeStatus = "off" | "connecting" | "live" | "polling";
@@ -31,7 +31,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
   const conn = useRef<import("@microsoft/signalr").HubConnection | null>(null);
 
   useEffect(() => {
-    if (IS_DEMO || session !== "signedIn" || !me) return;
+    if (session !== "signedIn" || !me) return;
     let stopped = false;
     let retry: number | undefined;
     (async () => {

@@ -2,23 +2,23 @@
 
 An internal IT service desk for Birchwood Foods: an employee portal (submit tickets, service requests such as the IT Personnel Change Form, track and close tickets) and an IT Desk (queue, assignment, incidents, approvals, SLAs, administration).
 
-> [!NOTE]
-> **The public site is a demonstration.** https://henersy.github.io/birchwood-ticketing/ runs entirely in your browser with fictional people and tickets, and never talks to a server. Never enter real company information into it.
+It runs on the company's own Windows Server (IIS) with a SQL Server database and Microsoft 365 sign-in. There is no public demo.
 
 ## What's here
 
 | Folder | What it is |
 |---|---|
 | [`server/`](server/) | ASP.NET Core 10 API, Entity Framework Core and SQL Server, Microsoft Entra ID sign-in, server-side permissions, audit trail, real-time updates |
-| [`web/`](web/) | React + TypeScript web app (employee portal and IT Desk), and the browser-only demo build |
-| [`docs/`](docs/README.md) | Architecture, database schema, security model, deployment guides (IIS, SQL Server, Entra ID), test results and phase reports. Opens as an Obsidian vault |
-| Repository root (`index.html`, `404.html`, `assets/`, `logo.png`) | The built public demo that GitHub Pages serves. Generated: don't edit by hand |
+| [`server/scripts/sql/`](server/scripts/sql/) | Database setup scripts: `create-database.sql`, `schema.sql`, `app-permissions.sql` |
+| [`web/`](web/) | React + TypeScript web app (employee portal and IT Desk). `npm run build` puts it inside the API, so both run as one IIS site |
+| [`docs/`](docs/README.md) | Architecture, database schema, security model, deployment guides, test results and phase reports. Opens as an Obsidian vault |
 
-Start with the [Phase 3 report](docs/status/phase-3-report.md) and the [development setup](docs/deployment/development-setup.md).
+## Getting started
 
-## Updating the public demo
+- **Connect it to the company database:** [Connect the database](docs/deployment/connect-database.md), then [IIS deployment](docs/deployment/iis-deployment.md) and [Entra ID app registration](docs/deployment/entra-id-app-registration.md).
+- **Work on it on a developer PC** (fictional data only): [Development setup](docs/deployment/development-setup.md).
 
-From `web/`, run `npm run build:demo`, then copy the contents of `web/dist-demo/` to the repository root (and to the `gh-pages` branch, if Pages is set to that branch) and commit.
+No server names, connection strings or passwords are stored in this repository; they are set on the server.
 
 ## Earlier versions
 

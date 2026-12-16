@@ -22,5 +22,5 @@ Internal ticketing system for a food manufacturer: about 400 computers, three si
 ## Folders
 
 - [Architecture](architecture/INDEX.md): design, decisions, database schema, security model, API.
-- [Deployment](deployment/INDEX.md): development setup, IIS, HTTPS/DNS, Entra ID, backups, release and rollback, checklists.
+- [Deployment](deployment/INDEX.md): development setup, connecting the SQL Server database, IIS, HTTPS/DNS, Entra ID, backups, release and rollback, checklists.
 - [Status](status/INDEX.md): phase reports, test results, known issues.

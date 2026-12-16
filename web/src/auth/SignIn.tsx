@@ -1,11 +1,11 @@
 import { AlertTriangle, LogIn, ShieldCheck } from "lucide-react";
 import { Avatar, Banner, Button } from "../components/ui";
 import { logoUrl } from "../components/shell";
-import { IS_DEMO, useSession } from "./session";
+import { useSession } from "./session";
 
 export function SignIn() {
   const { mode, accounts, signIn, error } = useSession();
-  const picker = mode === "Development" || mode === "Demo";
+  const picker = mode === "Development";
   return (
     <div className="signin">
       <div className="signin-card">
@@ -17,11 +17,6 @@ export function SignIn() {
           </p>
         </header>
         <div className="stack" style={{ padding: "16px 24px 24px" }}>
-          {IS_DEMO && (
-            <Banner kind="info" title="Demonstration.">
-              Everyone and every ticket here is fictional. Changes are saved only in this browser and are never sent anywhere.
-            </Banner>
-          )}
           {mode === "Development" && (
             <Banner kind="warn" icon={<AlertTriangle aria-hidden />} title="Development sign-in.">
               Fictional accounts only. This option does not exist in production, where everyone signs in with Microsoft.
